@@ -1152,13 +1152,13 @@ Total: 15 bytes
 | **Voice Chunk Size** | Max 4KB | Opus audio data |
 
 ---
-
 ## Related Documentation
 
 | Document | Description |
-| --- | --- |
-| [[Architecture|Architecture]] | High-level system overview |
-| [[Technical-ECS|Technical-ECS]] | Entity Component System details |
-| [[Technical-Client|Technical-Client]] | Client implementation |
-| [[Technical-Server|Technical-Server]] | Server implementation |
-| [[Cahier-des-Charges|Cahier-des-Charges]] | Project requirements |
+| :--- | :--- |
+| [[Technical-ECS]] | Detailed ECS implementation and API reference |
+| [[Technical-Client]] | Client architecture and rendering pipeline |
+| [[Technical-Server]] | Server architecture and game logic |
+| [[Cahier-des-Charges]] | Project requirements and specifications |
+| [[Build-Guide]] | Build instructions and dependencies |
+| [[Contributing-Guide]] | Contribution guidelines and code style |
