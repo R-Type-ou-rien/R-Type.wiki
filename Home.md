@@ -167,7 +167,6 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 | :--- | :--- |
 | [[Technical-ECS]] | Detailed ECS implementation and API reference |
 | [[Technical-Network]] | Network protocol specification and packet formats |
-| [[Technical-R-Type]] | Client architecture and rendering pipeline |
 | [[Contributing-Guide]] | Contribution guidelines and code style |
 
 ---
