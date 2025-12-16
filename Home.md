@@ -120,8 +120,8 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 
 #### Protocol Overview
 
-* **UDP**: Used for real-time game state (fast, tolerates packet loss)
-* **TCP**: Used for login, room management (reliable, ordered)
+* **UDP**: Used for real-time game state
+* **TCP**: Used for login, room management
 
 #### Key Concepts
 
@@ -139,110 +139,14 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 ### Player Connection Flow
 
 1. Client opens the game and reaches the main menu
-2. Player enters server IP/port and clicks "Connect"
+2. Player enters identification for connect to the game
 3. Client sends `CONNECT` request via TCP
 4. Server validates the connection and creates a player slot
-5. Server sends `CONNECT_ACK` with player ID and lobby state
+5. Server sends `CONNECTED` with player ID and lobby state
 6. Client displays the lobby with available rooms
 7. Player is ready to join or create a game room
+8. And when all player is ready to play the game can start
 
-### Room Join Flow
-
-1. Player selects a room from the lobby list (or creates a new one)
-2. Client sends `JOIN_ROOM` request with room ID
-3. Server validates room availability (not full, game not started)
-4. Server adds player to room and notifies other players
-5. Server sends current room state to the new player
-6. Client displays the room with connected players
-7. When host starts the game, server sends `GAME_START` to all players
-
-### Game Loop Flow (R-Type)
-
-1. **Input Phase**: Client captures player input (move, shoot)
-2. **Prediction Phase**: Client applies input locally for immediate feedback
-3. **Send Phase**: Client sends input to server via UDP
-4. **Server Processing**: Server receives inputs from all clients
-5. **Server Update**: Server runs game logic (movement, collisions, spawning)
-6. **Broadcast Phase**: Server sends game state to all clients
-7. **Reconciliation Phase**: Clients adjust their state to match server
-8. **Render Phase**: Client renders the corrected game state
-9. Loop repeats at fixed tick rate (e.g., 60 times per second)
-
-### Game Loop Flow (Fighting Game)
-
-1. **Input Phase**: Client captures player input (move, attack, special)
-2. **Prediction Phase**: Client predicts local character movement
-3. **Send Phase**: Client sends input to server via UDP
-4. **Server Processing**: Server receives inputs from all players
-5. **Server Update**: Server runs combat logic (hitboxes, knockback, stocks)
-6. **Broadcast Phase**: Server sends game state to all clients
-7. **Reconciliation Phase**: Clients adjust positions and animations
-8. **Render Phase**: Client renders the current fight state
-9. Loop repeats at fixed tick rate
-
-### Entity Synchronization Flow
-
-1. Server creates a new entity (enemy spawn, projectile fired)
-2. Server assigns unique entity ID and attaches components
-3. Server broadcasts `SPAWN_ENTITY` packet to all clients
-4. Clients create local entity replica with same ID and components
-5. During gameplay, server sends position/state updates
-6. Clients interpolate entity positions between updates
-7. When entity is destroyed, server broadcasts `DESTROY_ENTITY`
-8. Clients remove the entity from their local state
-
-### Disconnection Flow
-
-1. Player closes game or loses connection
-2. Server detects disconnection (explicit message or timeout)
-3. Server removes player entity from game state
-4. Server notifies remaining players of disconnection
-5. Server broadcasts updated game state
-6. If room becomes empty, server destroys the room
-
----
-
-## Network Communication
-
-### Packet Types Overview
-
-| Packet Type | Protocol | Direction | Purpose |
-| --- | --- | --- | --- |
-| `CONNECT` | TCP | Client → Server | Initial connection request |
-| `CONNECT_ACK` | TCP | Server → Client | Connection confirmation with player ID |
-| `DISCONNECT` | TCP | Bidirectional | Graceful disconnection |
-| `JOIN_ROOM` | TCP | Client → Server | Request to join a game room |
-| `LEAVE_ROOM` | TCP | Client → Server | Request to leave current room |
-| `GAME_START` | TCP | Server → Client | Game session is starting |
-| `INPUT` | UDP | Client → Server | Player input commands |
-| `GAME_STATE` | UDP | Server → Client | Current game state snapshot |
-| `SPAWN_ENTITY` | UDP | Server → Client | New entity created |
-| `DESTROY_ENTITY` | UDP | Server → Client | Entity removed |
-| `........` | .... | ............ | ............ |
-
-### Client-Server Model
-
-```
-                    ┌─────────────────┐
-                    │     SERVER      │
-                    │   (Authority)   │
-                    │                 │
-                    │  Game Logic     │
-                    │  Collision      │
-                    │  Spawning       │
-                    └────────┬────────┘
-                             │
-            ┌────────────────┼────────────────┐
-            │                │                │
-            ▼                ▼                ▼
-     ┌──────────┐     ┌──────────┐     ┌──────────┐
-     │ Client 1 │     │ Client 2 │     │ Client N │
-     │          │     │          │     │          │
-     │ Render   │     │ Render   │     │ Render   │
-     │ Input    │     │ Input    │     │ Input    │
-     │ Predict  │     │ Predict  │     │ Predict  │
-     └──────────┘     └──────────┘     └──────────┘
-```
 
 ---
 
