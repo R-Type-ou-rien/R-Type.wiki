@@ -38,7 +38,7 @@ The system is organized into five distinct layers:
 | --- | --- | --- |
 | **Game Engine** | Custom ECS (C++) | Entity Component System for game logic |
 | **Graphics** | SFML 3.0 | 2D rendering and sprite management |
-| **Networking** | Asio | UDP/TCP communication |
+| **Networking** | Asio / port audio | UDP/TCP communication |
 | **Build System** | CMake | Cross-platform build configuration |
 | **Package Manager** | vcpkg | Dependency management |
 | **Platform** | Linux / Windows | Target operating systems |
