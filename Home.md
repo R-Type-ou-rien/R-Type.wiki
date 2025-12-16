@@ -182,4 +182,3 @@ Found an error? Have suggestions? Want to improve these guides?
 
 Please open an issue or submit a pull request!
 
----
