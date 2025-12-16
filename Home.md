@@ -47,7 +47,6 @@ The system is organized into distinct layers:
 
 * **Responsibilities**:
   + Keyboard/Controller input capture
-  + Input buffering and event queuing
   + Key binding configuration
   + Local input processing before network send
 
@@ -59,7 +58,7 @@ The system is organized into distinct layers:
   + Authoritative game state management
   + Player connection handling
   + Game room/lobby management
-  + Enemy spawning and AI logic
+  + Enemy spawning and pattern logic
   + Collision detection and resolution
   + Score and progression tracking
   + Broadcasting state updates to clients
@@ -69,10 +68,8 @@ The system is organized into distinct layers:
 * **Function**: Multi-room game session management
 * **Key Features**:
   + Dynamic room creation and destruction
-  + Player matchmaking and assignment
   + Game state isolation per room
   + Configurable max players per room
-  + Spectator support (if implemented)
 
 ### Game Engine Layer (ECS)
 
