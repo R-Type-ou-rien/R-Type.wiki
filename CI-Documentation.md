@@ -259,15 +259,6 @@ find src tests -type f \( -name "*.cpp" -o -name "*.hpp" \) -exec clang-format -
 
 ---
 
-## Workflow File Location
-
-```
-.github/
-└── workflows/
-    └── general-checks.yml
-```
-
----
 
 ## Adding New CI Jobs
 
@@ -291,26 +282,6 @@ new-job-name:
       run: |
         # Commands here
 ```
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-| Issue | Cause | Solution |
-| --- | --- | --- |
-| "Bad commit message" | Commit doesn't match format | Amend commit with correct format |
-| "clang-format error" | Code not formatted | Run clang-format locally |
-| "Push blocked" | Direct push to protected branch | Create a feature branch and PR |
-| "Mirror failed" | SSH key issue | Check `GIT_SSH_PRIVATE_KEY` secret |
-
-### Viewing CI Logs
-
-1. Go to the repository on GitHub
-2. Click on "Actions" tab
-3. Select the failed workflow run
-4. Click on the failed job to see detailed logs
 
 ---
 
