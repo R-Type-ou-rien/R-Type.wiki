@@ -164,15 +164,15 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 ## Related Documentation
 
 | Document | Description |
-| --- | --- |
-| [[Technical-ECS|Technical-ECS]] | Detailed ECS implementation and API reference |
-| [[Technical-Network|Technical-Network]] | Network protocol specification and packet formats |
-| [[Technical-Client|Technical-Client]] | Client architecture and rendering pipeline |
-| [[Technical-Server|Technical-Server]] | Server architecture and game logic |
-| [[Cahier-des-Charges|Cahier-des-Charges]] | Project requirements and specifications |
-| [[Build-Guide|Build-Guide]] | Build instructions and dependencies |
-| [[README|README]] | Quick start guide and project overview |
-| [[Contributing-Guide|Contributing-Guide]] | Contribution guidelines and code style |
+| :--- | :--- |
+| [[Technical-ECS]] | Detailed ECS implementation and API reference |
+| [[Technical-Network]] | Network protocol specification and packet formats |
+| [[Technical-Client]] | Client architecture and rendering pipeline |
+| [[Technical-Server]] | Server architecture and game logic |
+| [[Cahier-des-Charges]] | Project requirements and specifications |
+| [[Build-Guide]] | Build instructions and dependencies |
+| [[README]] | Quick start guide and project overview |
+| [[Contributing-Guide]] | Contribution guidelines and code style |
 
 ---
 
