@@ -98,36 +98,6 @@ r-type/
 | **Constants** | UPPER_SNAKE_CASE | `MAX_ENTITIES`, `DEFAULT_PORT` |
 | **Template parameters** | Single uppercase or PascalCase | `T`, `Component` |
 
-### 3.3. File Naming
-
-| Type | Convention | Example |
-| --- | --- | --- |
-| **Headers** | PascalCase.hpp | `Registry.hpp`, `PhysicsSystem.hpp` |
-| **Source files** | PascalCase.cpp | `Registry.cpp`, `PhysicsSystem.cpp` |
-
-### 3.4. Include Order
-
-1. Corresponding header (for .cpp files)
-2. C++ standard library
-3. Third-party libraries (SFML, Asio)
-4. Project headers
-
-### 3.5. Header Guards
-
-Use `#pragma once` at the top of all header files.
-
-### 3.6. Formatting Tool
-
-The project uses **clang-format** to enforce code style. Format your code before committing:
-
-```bash
-clang-format -i -style=file <file.cpp>
-```
-
-CI will automatically check formatting on all pushes.
-
----
-
 ## 4. Git Workflow
 
 ### 4.1. Protected Branches
@@ -163,23 +133,9 @@ All commits **must** follow this format:
 | `fix` | Bug fix |
 | `docs` | Documentation changes |
 
-**Examples:**
-
-```
-feat: add ResourceComponent for health management
-fix: resolve AABB overlap detection bug
-docs: update build instructions for Windows
-```
-
-**Invalid commits will be rejected by CI.**
-
 ### 4.4. Merge Commits
 
-Merge commits are automatically allowed and don't need to follow the format:
-
-```
-Merge branch 'feature/xxx' into dev
-```
+Merge commits are automatically allowed
 
 ---
 
@@ -193,19 +149,8 @@ Components are **data-only structs** used by the ECS.
 | --- | --- |
 | **No methods** | Only constructors allowed |
 | **No inheritance** | Components don't inherit from anything |
-| **No virtual functions** | Breaks cache efficiency |
 | **Public members only** | All data must be public |
 | **POD types preferred** | Use primitive types when possible |
-
-### 5.2. Component Structure
-
-A component should contain:
-
-| Element | Required | Description |
-| --- | --- | --- |
-| Data members | Yes | The actual data |
-| Default values | Recommended | For optional fields |
-| Documentation comment | Yes | Explain the component's purpose |
 
 ### 5.3. Where to Add
 
@@ -234,15 +179,6 @@ All systems must inherit from `ISystem` and implement:
 ```cpp
 void update(Registry& registry, system_context context) override;
 ```
-
-### 6.2. System Guidelines
-
-| Guideline | Description |
-| --- | --- |
-| **Single responsibility** | Each system does one thing |
-| **Iterate over smallest pool** | Start with the rarest component |
-| **Check component existence** | Always verify before accessing |
-| **Use delta time** | For frame-independent logic |
 
 ### 6.3. System Structure
 
@@ -318,37 +254,6 @@ Before adding a new packet:
 
 ---
 
-## 8. Documentation
-
-### 8.1. Code Documentation
-
-| Element | Documentation Required |
-| --- | --- |
-| Classes | Brief description of purpose |
-| Public methods | Description + parameters + return value |
-| Components | Purpose and field descriptions |
-| Systems | What it processes and when |
-
-### 8.2. Documentation Files
-
-| Document | Content |
-| --- | --- |
-| `Architecture.md` | High-level system overview |
-| `Technical-ECS.md` | ECS engine specification |
-| `Technical-Network.md` | Network protocol specification |
-| `Contributing-Guide.md` | This document |
-| `Build-Guide.md` | Build instructions |
-
-### 8.3. Updating Documentation
-
-When making changes:
-
-- [ ] Update relevant technical documentation
-- [ ] Update README if user-facing changes
-- [ ] Add inline comments for complex logic
-
----
-
 ## 9. Pull Request Process
 
 ### 9.1. Before Creating a PR
@@ -357,55 +262,6 @@ When making changes:
 2. Run clang-format on all modified files
 3. Verify all commit messages follow the format
 4. Test your changes locally
-5. Update documentation if needed
-
-### 9.2. PR Requirements
-
-| Requirement | Description |
-| --- | --- |
-| **Target branch** | `dev` (never directly to `main`) |
-| **Title** | Clear description of changes |
-| **Description** | What, why, and how |
-| **CI checks** | All checks must pass |
-| **Review** | At least 1 approval required |
-
-### 9.3. PR Title Format
-
-```
-<type>: <brief description>
-```
-
-Examples:
-- `feat: add player health system`
-- `fix: resolve network packet ordering issue`
-- `docs: update ECS documentation`
-
-### 9.4. PR Description Template
-
-```markdown
-## Description
-Brief description of changes.
-
-## Type of Change
-- [ ] New feature
-- [ ] Bug fix
-- [ ] Documentation update
-- [ ] Refactoring
-
-## Checklist
-- [ ] Code follows project style guidelines
-- [ ] All CI checks pass
-- [ ] Documentation updated (if needed)
-- [ ] Tested locally
-```
-
-### 9.5. Review Process
-
-1. Create PR targeting `dev` branch
-2. Wait for CI checks to pass
-3. Request review from team members
-4. Address review comments
-5. Once approved, squash and merge
 
 ---
 
