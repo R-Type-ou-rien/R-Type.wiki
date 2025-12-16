@@ -1,1 +1,1 @@
-s
+# AREA Platform Architecture
