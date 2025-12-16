@@ -366,61 +366,6 @@ struct ResourceComponent {
 };
 ```
 
-### 5.3. Gameplay Components
-
-#### Action Script Component
-```cpp
-using ActionCallback = std::function<void(Registry&, system_context, Entity)>;
-
-struct ActionScript {
-    std::unordered_map<Action, ActionCallback> actionOnPressed;
-    std::unordered_map<Action, ActionCallback> actionOnReleased;
-    std::unordered_map<Action, ActionCallback> actionPressed;
-};
-```
-
-#### Pattern Component (AI)
-```cpp
-struct PatternComponent {
-    std::vector<std::pair<float, float>> waypoints;
-    int current_index = 0;
-    float speed = 100.0f;
-    bool loop = false;
-    bool is_active = true;
-};
-```
-
-#### Shooter Component
-```cpp
-struct Shooter {
-    sf::Keyboard::Key shootKey;
-    float projectileSpeed;
-    float projectileLifetime;
-    float fireRate;
-    float timeSinceLastShot = 0.f;
-};
-```
-
-#### Background Component
-```cpp
-struct BackgroundComponent {
-    handle_t<sf::Texture> texture_handle;
-    float x_offset = 0.f;
-    float scroll_speed = 0.f;
-};
-```
-
-### 5.4. R-Type Specific Components
-
-| Component | Fields | Description |
-| --- | --- | --- |
-| **ChargeSystemComponent** | `current_charge, state` | Charged shot system |
-| **CompanionControllerComponent** | `id_follow, state` | Force module attachment |
-| **ScoreComponent** | `point_value` | Enemy score value |
-| **NetworkIdentityComponent** | `netId, isMyPlayer, lastUpdateTick` | Network synchronization |
-
----
-
 ## 6. System Reference
 
 ### 6.1. System Execution Order
