@@ -183,5 +183,3 @@ Found an error? Have suggestions? Want to improve these guides?
 Please open an issue or submit a pull request!
 
 ---
-
-When in doubt, check the [[Service-vs-OAuth-Quick-Reference]] or look at existing implementations in the codebase.
