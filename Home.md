@@ -173,3 +173,15 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 | [[Build-Guide|Build-Guide]] | Build instructions and dependencies |
 | [[README|README]] | Quick start guide and project overview |
 | [[Contributing-Guide|Contributing-Guide]] | Contribution guidelines and code style |
+
+---
+
+## Feedback
+
+Found an error? Have suggestions? Want to improve these guides?
+
+Please open an issue or submit a pull request!
+
+---
+
+When in doubt, check the [[Service-vs-OAuth-Quick-Reference]] or look at existing implementations in the codebase.
