@@ -1,6 +1,8 @@
 # Technical Documentation: ECS Architecture
 
-This document provides the complete technical specification for the R-Type Entity Component System (ECS) engine. For high-level architecture overview, refer to [[Architecture|Architecture]].
+This document provides the complete technical specification for the ECS (Entity Component System) game engine. This documentation covers **core components and systems** that are reusable across all games built with this engine.
+
+For game-specific components and systems, refer to the respective game documentation.
 
 ---
 
@@ -9,7 +11,7 @@ This document provides the complete technical specification for the R-Type Entit
 | Metadata | Details |
 | --- | --- |
 | **Document** | Technical Specification |
-| **Module** | ECS Game Engine |
+| **Module** | ECS Game Engine (Core) |
 | **Language** | C++17 |
 | **Dependencies** | SFML 3.0 |
 
@@ -19,9 +21,9 @@ This document provides the complete technical specification for the R-Type Entit
 
 ### 1.1. Why Data-Oriented Design?
 
-We moved from an **Object-Oriented Programming (OOP)** architecture to a **Data-Oriented Design (DOD)** architecture.
+We use a **Data-Oriented Design (DOD)** architecture instead of traditional Object-Oriented Programming (OOP).
 
-#### Before (OOP Approach)
+#### Traditional OOP Approach
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -39,7 +41,7 @@ We moved from an **Object-Oriented Programming (OOP)** architecture to a **Data-
 - **Virtual Functions**: Slow `update()` calls through vtables
 - **Complex Inheritance**: Deep class hierarchies
 
-#### Now (DOD Approach)
+#### Data-Oriented Design Approach
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -81,20 +83,6 @@ using Entity = uint32_t;
 
 A component is a **POD (Plain Old Data) struct**. It contains **no logic**, only raw data.
 
-```cpp
-// ✓ GOOD - Pure data struct
-struct Position {
-    float x;
-    float y;
-};
-
-// ✗ BAD - Contains logic
-struct Position {
-    float x, y;
-    void move(float dx, float dy) { x += dx; y += dy; }  // NO!
-};
-```
-
 **Rules for Components:**
 - No methods (except constructors)
 - No inheritance
@@ -114,6 +102,34 @@ public:
 };
 ```
 
+### 2.4. How They Work Together
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        ENTITIES                              │
+│  Player #1    Enemy #5    Bullet #12    PowerUp #3          │
+└─────────────────────────────────────────────────────────────┘
+        │           │           │             │
+        ▼           ▼           ▼             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                       COMPONENTS                             │
+│                                                              │
+│  Player #1:  [Position] [Velocity] [Sprite] [Health]        │
+│  Enemy #5:   [Position] [Velocity] [Sprite] [Health]        │
+│  Bullet #12: [Position] [Velocity] [Sprite]                 │
+│  PowerUp #3: [Position] [Sprite]                            │
+└─────────────────────────────────────────────────────────────┘
+        │           │           │             │
+        ▼           ▼           ▼             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                        SYSTEMS                               │
+│                                                              │
+│  PhysicsSystem:   Updates [Position] using [Velocity]       │
+│  RenderSystem:    Draws entities with [Position][Sprite]    │
+│  CollisionSystem: Checks [Position][Hitbox] overlaps        │
+└─────────────────────────────────────────────────────────────┘
+```
+
 ---
 
 ## 3. Data Structure: Sparse Set
@@ -122,31 +138,28 @@ The **Sparse Set** is the heart of our ECS engine. It keeps data contiguous whil
 
 ### 3.1. Structure Overview
 
+The Sparse Set uses three synchronized arrays:
+
+| Array | Purpose |
+| --- | --- |
+| **Sparse** | Maps Entity ID → Index in Dense array |
+| **Dense** | Contiguous storage of component data |
+| **Reverse Dense** | Maps Dense index → Entity ID |
+
 ```
 Entity IDs:     [0]  [1]  [2]  [3]  [4]  [5]  ...  [1000]
                  │    │    │              │          │
                  ▼    ▼    ▼              ▼          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  SPARSE ARRAY (indexed by Entity ID)                         │
-│  Maps Entity ID → Index in Dense Array                       │
-│                                                              │
 │  [0]=0  [1]=2  [2]=1  [3]=-1  [4]=-1  [5]=3  ...  [1000]=4  │
-│    │      │      │      │       │       │            │       │
-│    │      │      │    (none)  (none)    │            │       │
-└────┼──────┼──────┼──────────────────────┼────────────┼───────┘
-     │      │      │                      │            │
-     ▼      ▼      ▼                      ▼            ▼
+└─────────────────────────────────────────────────────────────┘
+                 │    │    │              │          │
+                 ▼    ▼    ▼              ▼          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  DENSE ARRAY (contiguous data)                               │
-│  Index:  [0]      [1]      [2]      [3]      [4]            │
-│  Data:   [Data0]  [Data2]  [Data1]  [Data5]  [Data1000]     │
-└─────────────────────────────────────────────────────────────┘
-     │      │      │                      │            │
-     ▼      ▼      ▼                      ▼            ▼
-┌─────────────────────────────────────────────────────────────┐
-│  REVERSE DENSE (Entity ID at each dense index)               │
-│  Index:  [0]    [1]    [2]    [3]    [4]                    │
-│  Entity: [0]    [2]    [1]    [5]    [1000]                 │
+│  [0]       [1]       [2]       [3]       [4]                │
+│  Data(0)   Data(2)   Data(1)   Data(5)   Data(1000)         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -162,26 +175,25 @@ Entity IDs:     [0]  [1]  [2]  [3]  [4]  [5]  ...  [1000]
 
 ### 3.3. Swap & Pop Removal
 
-When removing an element, we swap it with the last element to avoid holes:
+When removing an element, we swap it with the last element to avoid holes in the dense array:
 
 ```
-Before removing Entity 1:
+Before removing Entity 1 (at index 1):
 Dense:   [Data0] [Data1] [Data2] [Data3]
-Reverse: [0]     [1]     [2]     [3]
 
-Remove Entity 1 (index 1):
-1. Swap Data1 with Data3 (last element)
-2. Update sparse[3] to point to index 1
-3. Pop the last element
+Step 1: Swap Data1 with Data3 (last element)
+Step 2: Update sparse[3] to point to index 1
+Step 3: Pop the last element
 
 After:
 Dense:   [Data0] [Data3] [Data2]
-Reverse: [0]     [3]     [2]
 ```
+
+This maintains contiguous data for cache-efficient iteration.
 
 ---
 
-## 4. Implementation
+## 4. Core Classes
 
 ### 4.1. ISparseSet Interface
 
@@ -189,27 +201,22 @@ Reverse: [0]     [3]     [2]
 class ISparseSet {
 public:
     virtual ~ISparseSet() = default;
-    virtual void removeId(std::size_t Entity) = 0;
-    virtual bool has(std::size_t Entity) const = 0;
+    virtual void removeId(std::size_t entity) = 0;
+    virtual bool has(std::size_t entity) const = 0;
 };
 ```
 
-### 4.2. SparseSet<T> Template
+### 4.2. SparseSet<T>
 
 ```cpp
-template <typename data_type>
+template <typename T>
 class SparseSet : public ISparseSet {
-private:
-    std::vector<int> _sparse;           // Entity ID → Dense Index
-    std::vector<data_type> _dense;      // Contiguous component data
-    std::vector<std::size_t> _reverse_dense;  // Dense Index → Entity ID
-
 public:
-    void addID(std::size_t id, const data_type& data);
+    void addID(std::size_t id, const T& data);
     void removeId(std::size_t id) override;
     bool has(std::size_t id) const override;
-    data_type& getDataFromId(std::size_t id);
-    std::vector<data_type>& getDataList();
+    T& getDataFromId(std::size_t id);
+    std::vector<T>& getDataList();
     std::vector<std::size_t>& getIdList();
 };
 ```
@@ -220,41 +227,21 @@ The Registry is the **central manager** for all entities and component pools.
 
 ```cpp
 class Registry {
-private:
-    Entity _nextId = 0;
-    std::unordered_map<std::type_index, std::unique_ptr<ISparseSet>> _pools;
-    std::vector<Entity> _deadEntities;
-
 public:
     // Entity Management
     Entity createEntity();
     void destroyEntity(Entity id);
 
     // Component Management
-    template <typename Component>
-    void addComponent(Entity id, Component component);
-    
-    template <typename Component>
-    void removeComponent(Entity entity);
-    
-    template <typename Component>
-    Component& getComponent(Entity entity);
-    
-    template <typename Component>
-    bool hasComponent(Entity entity);
+    template <typename T> void addComponent(Entity id, T component);
+    template <typename T> void removeComponent(Entity entity);
+    template <typename T> T& getComponent(Entity entity);
+    template <typename T> bool hasComponent(Entity entity);
 
-    // Pool Access
-    template <typename Component>
-    SparseSet<Component>& getPool();
-    
-    template <typename Component>
-    std::vector<Component>& getView();
-    
-    template <typename Component>
-    std::vector<std::size_t>& getEntities();
-    
-    template <typename... Components>
-    std::tuple<SparseSet<Components>&...> view();
+    // Pool Access (for Systems)
+    template <typename T> SparseSet<T>& getPool();
+    template <typename T> std::vector<T>& getView();
+    template <typename T> std::vector<std::size_t>& getEntities();
 };
 ```
 
@@ -262,10 +249,6 @@ public:
 
 ```cpp
 class SystemManager {
-private:
-    Registry& _registry;
-    std::vector<std::unique_ptr<ISystem>> _systems;
-
 public:
     explicit SystemManager(Registry& registry);
     
@@ -278,9 +261,11 @@ public:
 
 ### 4.5. System Context
 
+Passed to all systems during update, provides access to engine resources.
+
 ```cpp
 struct system_context {
-    float dt;                              // Delta time
+    float dt;                                    // Delta time (seconds)
     ResourceManager<sf::Texture>& texture_manager;
     sf::RenderWindow& window;
     InputManager& input;
@@ -289,33 +274,48 @@ struct system_context {
 
 ---
 
-## 5. Component Reference
+## 5. Core Components
 
-### 5.1. Core Components
+These components are **generic and reusable** across all games.
 
-| Component | Fields | Description |
-| --- | --- | --- |
-| **transform_component_s** | `x, y, scale_x, scale_y, rotation` | Position and transformation |
-| **Velocity2D** | `vx, vy` | Movement speed |
-| **sprite2D_component_s** | `handle, dimension, is_animated, animation_speed, z_index` | Visual representation |
-| **BoxCollisionComponent** | `collision, tagCollision, callbackOnCollide` | Collision detection |
-| **TagComponent** | `tags` | Entity identification tags |
-| **ResourceComponent** | `resources, empty_effects` | Health, mana, etc. |
+### 5.1. Overview
 
-### 5.2. Component Definitions
+| Component | Purpose |
+| --- | --- |
+| **transform_component_s** | Position, scale, and rotation |
+| **Velocity2D** | Movement speed |
+| **sprite2D_component_s** | Visual representation |
+| **TagComponent** | Entity identification |
+| **BoxCollisionComponent** | Collision detection |
+| **ResourceComponent** | Generic resources (health, mana, etc.) |
+| **BackgroundComponent** | Scrolling backgrounds |
 
-#### Transform Component
+### 5.2. Transform Component
+
+Stores position, scale, and rotation for an entity.
+
 ```cpp
 struct transform_component_s {
     float x;
     float y;
-    float scale_x = 1.0;
-    float scale_y = 1.0;
-    float rotation = 0;
+    float scale_x = 1.0f;
+    float scale_y = 1.0f;
+    float rotation = 0.0f;
 };
 ```
 
-#### Velocity Component
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | float | - | X position in world space |
+| `y` | float | - | Y position in world space |
+| `scale_x` | float | 1.0 | Horizontal scale factor |
+| `scale_y` | float | 1.0 | Vertical scale factor |
+| `rotation` | float | 0.0 | Rotation in degrees |
+
+### 5.3. Velocity Component
+
+Stores movement speed for physics calculations.
+
 ```cpp
 struct Velocity2D {
     float vx;
@@ -323,11 +323,23 @@ struct Velocity2D {
 };
 ```
 
-#### Sprite Component
+| Field | Type | Description |
+| --- | --- | --- |
+| `vx` | float | Horizontal velocity (pixels/second) |
+| `vy` | float | Vertical velocity (pixels/second) |
+
+### 5.4. Sprite Component
+
+Stores visual representation data for rendering.
+
 ```cpp
+struct rect {
+    float x, y, width, height;
+};
+
 struct sprite2D_component_s {
     handle_t<sf::Texture> handle;
-    rect dimension = {0.0f, 0.0f, 0.0f, 0.0f};
+    rect dimension = {0, 0, 0, 0};
     bool is_animated = false;
     float animation_speed = 0;
     int current_animation_frame = 0;
@@ -336,8 +348,38 @@ struct sprite2D_component_s {
 };
 ```
 
-#### Collision Component
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | handle_t | Reference to texture in ResourceManager |
+| `dimension` | rect | Source rectangle for sprite sheets |
+| `is_animated` | bool | Enable frame animation |
+| `animation_speed` | float | Frames per second |
+| `z_index` | int | Render order (higher = front) |
+
+### 5.5. Tag Component
+
+Stores identification tags for entity categorization.
+
 ```cpp
+struct TagComponent {
+    std::vector<std::string> tags;
+};
+```
+
+Used for:
+- Entity identification ("Player", "Enemy", "Projectile")
+- Collision filtering
+- Group operations
+
+### 5.6. Collision Component
+
+Stores collision detection data and callbacks.
+
+```cpp
+struct CollidedEntity {
+    std::vector<Entity> tags;
+};
+
 struct BoxCollisionComponent {
     CollidedEntity collision;
     std::vector<std::string> tagCollision;
@@ -345,14 +387,16 @@ struct BoxCollisionComponent {
 };
 ```
 
-#### Tag Component
-```cpp
-struct TagComponent {
-    std::vector<std::string> tags;
-};
-```
+| Field | Type | Description |
+| --- | --- | --- |
+| `collision` | CollidedEntity | Entities currently colliding with this one |
+| `tagCollision` | vector<string> | Tags this entity can collide with |
+| `callbackOnCollide` | function | Callback when collision occurs |
 
-#### Resource Component
+### 5.7. Resource Component
+
+Generic resource system for health, mana, stamina, or any consumable stat.
+
 ```cpp
 struct ResourceStat {
     float current;
@@ -366,415 +410,222 @@ struct ResourceComponent {
 };
 ```
 
-## 6. System Reference
+| Field | Type | Description |
+| --- | --- | --- |
+| `resources` | map | Named resources ("health", "mana", etc.) |
+| `empty_effects` | map | Callbacks when resource reaches 0 |
+
+### 5.8. Background Component
+
+Stores scrolling background data.
+
+```cpp
+struct BackgroundComponent {
+    handle_t<sf::Texture> texture_handle;
+    float x_offset = 0.f;
+    float scroll_speed = 0.f;
+};
+```
+
+---
+
+## 6. Core Systems
 
 ### 6.1. System Execution Order
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    GAME LOOP                                 │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│  1. BackgroundSystem    - Render scrolling backgrounds      │
+│  1. InputSystem         - Update input states               │
 ├─────────────────────────────────────────────────────────────┤
-│  2. RenderSystem        - Draw all sprites                  │
+│  2. PhysicsSystem       - Apply velocities to positions     │
 ├─────────────────────────────────────────────────────────────┤
-│  3. InputSystem         - Update input states               │
+│  3. BoxCollisionSystem  - Detect collisions                 │
 ├─────────────────────────────────────────────────────────────┤
-│  4. BoxCollision        - Detect collisions                 │
+│  4. ResourceSystem      - Update resources (regen, effects) │
 ├─────────────────────────────────────────────────────────────┤
-│  5. ActionScriptSystem  - Execute player actions            │
+│  5. BackgroundSystem    - Render scrolling backgrounds      │
 ├─────────────────────────────────────────────────────────────┤
-│  6. PatternSystem       - Update AI movement patterns       │
-├─────────────────────────────────────────────────────────────┤
-│  7. PhysicsSystem       - Apply velocities to positions     │
+│  6. RenderSystem        - Draw all sprites                  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 6.2. System Implementations
+### 6.2. InputSystem
 
-#### PhysicsSystem
-Updates entity positions based on their velocities.
+**Processes:** InputManager
+
+**Responsibility:** Updates all input states from keyboard, mouse, and gamepad each frame.
 
 ```cpp
-void PhysicsSystem::update(Registry& registry, system_context context) {
-    auto& velocities = registry.getView<Velocity2D>();
-    const auto& entities = registry.getEntities<Velocity2D>();
-
-    for (size_t i = 0; i < entities.size(); ++i) {
-        Entity entity = entities[i];
-        if (registry.hasComponent<transform_component_s>(entity)) {
-            auto& pos = registry.getComponent<transform_component_s>(entity);
-            auto& vel = velocities[i];
-            pos.x += vel.vx * context.dt;
-            pos.y += vel.vy * context.dt;
-        }
-    }
-}
+class InputSystem : public ISystem {
+public:
+    explicit InputSystem(InputManager& input);
+    void update(Registry& registry, system_context context) override;
+};
 ```
 
-#### RenderSystem
-Draws all entities with sprite components.
+### 6.3. PhysicsSystem
+
+**Processes:** Entities with `Velocity2D` + `transform_component_s`
+
+**Responsibility:** Applies velocity to position each frame, using delta time for frame-independent movement.
 
 ```cpp
-void RenderSystem::update(Registry& registry, system_context context) {
-    const auto& entityIds = registry.getEntities<sprite2D_component_s>();
-
-    for (Entity entity : entityIds) {
-        if (registry.hasComponent<transform_component_s>(entity)) {
-            transform_component_s& transform = registry.getComponent<transform_component_s>(entity);
-            sprite2D_component_s& spriteData = registry.getComponent<sprite2D_component_s>(entity);
-            drawEntity(transform, spriteData, context);
-        }
-    }
-}
+class PhysicsSystem : public ISystem {
+public:
+    void update(Registry& registry, system_context context) override;
+};
 ```
 
-#### BoxCollisionSystem
-Detects collisions between entities based on tags.
-
-```cpp
-void BoxCollision::update(Registry& registry, system_context context) {
-    auto& entities = registry.getEntities<BoxCollisionComponent>();
-
-    // Clear previous collisions
-    for (auto entity : entities) {
-        auto& col = registry.getComponent<BoxCollisionComponent>(entity);
-        col.collision.tags.clear();
-    }
-
-    // Check all pairs
-    for (auto entity_a : entities) {
-        // ... collision detection logic
-        if (collision_detected) {
-            collision_comp.collision.tags.push_back(entity_b);
-        }
-        
-        // Execute callback if collision occurred
-        if (collision_comp.callbackOnCollide && !collision_comp.collision.tags.empty())
-            collision_comp.callbackOnCollide(registry, context, entity_a);
-    }
-}
+**Logic:**
+```
+For each entity with Velocity2D:
+    position.x += velocity.vx * deltaTime
+    position.y += velocity.vy * deltaTime
 ```
 
-#### ActionScriptSystem
-Executes bound action callbacks based on input.
+### 6.4. BoxCollisionSystem
+
+**Processes:** Entities with `BoxCollisionComponent` + `transform_component_s` + `TagComponent`
+
+**Responsibility:** Detects AABB collisions between entities, filtered by tags, and executes callbacks.
 
 ```cpp
-void ActionScriptSystem::update(Registry& registry, system_context context) {
-    std::vector<size_t> entities = registry.getEntities<ActionScript>();
-
-    for (auto entity : entities) {
-        ActionScript script = registry.getComponent<ActionScript>(entity);
-
-        for (auto [action_name, function] : script.actionOnPressed) {
-            if (context.input.isJustPressed(action_name))
-                function(registry, context, entity);
-        }
-
-        for (auto [action_name, function] : script.actionPressed) {
-            if (context.input.isPressed(action_name))
-                function(registry, context, entity);
-        }
-
-        for (auto [action_name, function] : script.actionOnReleased) {
-            if (context.input.isJustReleased(action_name))
-                function(registry, context, entity);
-        }
-    }
-}
+class BoxCollision : public ISystem {
+public:
+    void update(Registry& registry, system_context context) override;
+};
 ```
 
-#### PatternSystem
-Updates AI entity movement along waypoint paths.
-
-```cpp
-void PatternSystem::update(Registry& registry, system_context context) {
-    const auto& entities = registry.getEntities<PatternComponent>();
-    float tolerance = 5.0f;
-
-    for (auto entity : entities) {
-        auto& transform = registry.getComponent<transform_component_s>(entity);
-        auto& path = registry.getComponent<PatternComponent>(entity);
-
-        if (!path.is_active || path.waypoints.empty())
-            continue;
-
-        std::pair<float, float> target = path.waypoints[path.current_index];
-        float distance = /* calculate distance */;
-
-        if (distance <= tolerance) {
-            path.current_index++;
-            if (path.current_index >= path.waypoints.size()) {
-                path.loop ? path.current_index = 0 : path.is_active = false;
-            }
-        } else {
-            // Move towards target
-            transform.x += (dx / distance) * path.speed * context.dt;
-            transform.y += (dy / distance) * path.speed * context.dt;
-        }
-    }
-}
+**Logic:**
+```
+1. Clear all collision lists from previous frame
+2. For each pair of collidable entities:
+   - Check if tags match collision filter
+   - Check AABB overlap
+   - If collision: add to collision list
+3. Execute callbacks for entities with collisions
 ```
 
-#### ResourceSystem
-Handles resource regeneration and empty effects.
+### 6.5. ResourceSystem
+
+**Processes:** Entities with `ResourceComponent`
+
+**Responsibility:** Handles resource regeneration and triggers empty callbacks.
 
 ```cpp
-void ResourceSystem::update(Registry& registry, system_context context) {
-    auto& entities = registry.getEntities<ResourceComponent>();
+class ResourceSystem : public ISystem {
+public:
+    void update(Registry& registry, system_context context) override;
+};
+```
 
-    for (auto entity : entities) {
-        ResourceComponent& resComp = registry.getComponent<ResourceComponent>(entity);
+**Logic:**
+```
+For each resource in entity:
+    current += regenRate * deltaTime
+    Clamp to [0, max]
+    If current <= 0: trigger empty_effect callback
+```
 
-        for (auto& [type, stat] : resComp.resources) {
-            // Apply regeneration
-            if (stat.regenRate != 0.0f)
-                stat.current += stat.regenRate * context.dt;
+### 6.6. BackgroundSystem
 
-            // Clamp to max
-            if (stat.current > stat.max)
-                stat.current = stat.max;
+**Processes:** Entities with `BackgroundComponent`
 
-            // Trigger empty effect
-            if (stat.current <= 0.0f) {
-                stat.current = 0.0f;
-                if (resComp.empty_effects.count(type))
-                    resComp.empty_effects[type]();
-            }
-        }
-    }
-}
+**Responsibility:** Updates scroll offset and renders tiled repeating backgrounds.
+
+```cpp
+class BackgroundSystem : public ISystem {
+public:
+    void update(Registry& registry, system_context context) override;
+};
+```
+
+### 6.7. RenderSystem
+
+**Processes:** Entities with `sprite2D_component_s` + `transform_component_s`
+
+**Responsibility:** Draws all visible entities to the screen.
+
+```cpp
+class RenderSystem : public ISystem {
+public:
+    void update(Registry& registry, system_context context) override;
+};
+```
+
+**Logic:**
+```
+For each entity with Sprite:
+    Get texture from ResourceManager
+    Apply source rectangle (for sprite sheets)
+    Apply transform (position, scale, rotation)
+    Draw to window
 ```
 
 ---
 
 ## 7. Input System
 
-### 7.1. Architecture Overview
+### 7.1. Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     InputManager                             │
 ├─────────────────────────────────────────────────────────────┤
-│  ActionRegistry        - Registered action names            │
-│  _bindings             - Action → InputBinding[]            │
-│  _states               - Action → ActionState               │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     InputBinding                             │
-├─────────────────────────────────────────────────────────────┤
-│  • Keyboard Key                                              │
-│  • Mouse Button                                              │
-│  • Gamepad Button                                            │
-│  • Gamepad Axis (joystick, trigger)                         │
+│  Bindings:  Action Name → List of InputBindings             │
+│  States:    Action Name → Current ActionState               │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 7.2. Input Types
+### 7.2. Supported Input Types
 
-```cpp
-enum class InputDeviceType {
-    Keyboard,
-    MouseButton,
-    GamepadButton,
-    GamepadAxis,
-};
+| Type | Description |
+| --- | --- |
+| **Keyboard** | Any keyboard key |
+| **Mouse Button** | Left, Right, Middle, etc. |
+| **Gamepad Button** | Controller buttons (A, B, X, Y, etc.) |
+| **Gamepad Axis** | Joysticks and triggers with threshold |
 
-struct InputBinding {
-    InputDeviceType device = InputDeviceType::Keyboard;
-    sf::Keyboard::Key key = sf::Keyboard::Key::Unknown;
-    sf::Mouse::Button mouseButton = sf::Mouse::Button::Left;
-    unsigned int joystickId = 0;
-    unsigned int joystickButton = 0;
-    sf::Joystick::Axis axis = sf::Joystick::Axis::X;
-    float axisThreshold = 50.f;
-    int axisSign = +1;
-};
-```
+### 7.3. Action State
 
-### 7.3. Action States
+Each action tracks its current state:
 
-```cpp
-struct ActionState {
-    bool pressed = false;
-    bool justPressed = false;
-    bool justReleased = false;
-    float holdTime = 0.f;
-    float lastReleaseHoldTime = 0.f;
-};
-```
+| Field | Type | Description |
+| --- | --- | --- |
+| `pressed` | bool | Currently held down |
+| `justPressed` | bool | Pressed this frame (rising edge) |
+| `justReleased` | bool | Released this frame (falling edge) |
+| `holdTime` | float | Duration held in seconds |
 
 ### 7.4. InputManager API
 
 | Method | Description |
 | --- | --- |
-| `bindAction(action, binding)` | Bind an input to an action |
-| `update(dt)` | Update all input states |
+| `bindAction(action, binding)` | Bind an input to an action name |
+| `update(dt)` | Update all input states (call each frame) |
 | `isPressed(action)` | Check if action is currently held |
-| `isJustPressed(action)` | Check if action was just pressed this frame |
-| `isJustReleased(action)` | Check if action was just released this frame |
+| `isJustPressed(action)` | Check if action was pressed this frame |
+| `isJustReleased(action)` | Check if action was released this frame |
 | `isShortPress(action, threshold)` | Check for tap (hold < threshold) |
 | `isLongPress(action, threshold)` | Check for hold (hold >= threshold) |
 
-### 7.5. Usage Example
-
-```cpp
-// Setup bindings
-InputManager input;
-input.bindAction("MoveUp", { InputDeviceType::Keyboard, sf::Keyboard::Key::Z });
-input.bindAction("MoveUp", { InputDeviceType::Keyboard, sf::Keyboard::Key::W });
-input.bindAction("Shoot", { InputDeviceType::Keyboard, sf::Keyboard::Key::Space });
-
-// Gamepad support
-InputBinding padShoot;
-padShoot.device = InputDeviceType::GamepadButton;
-padShoot.joystickId = 0;
-padShoot.joystickButton = 0;  // A button
-input.bindAction("Shoot", padShoot);
-
-// In game loop
-input.update(dt);
-
-if (input.isPressed("MoveUp")) { /* move */ }
-if (input.isJustPressed("Shoot")) { /* fire */ }
-if (input.isLongPress("Shoot", 0.5f)) { /* charged shot */ }
-```
-
 ---
 
-## 8. Actor Abstraction Layer
+## 8. Resource Management
 
-The engine provides an **Actor abstraction** for easier entity manipulation.
+### 8.1. Handle System
 
-### 8.1. Class Hierarchy
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        AActor                                │
-│  Base class for all game objects                            │
-│  Components: TagComponent, transform_component_s,           │
-│              BoxCollisionComponent                          │
-└─────────────────────────────────────────────────────────────┘
-                          │
-          ┌───────────────┴───────────────┐
-          ▼                               ▼
-┌─────────────────────┐       ┌─────────────────────┐
-│    StaticActor      │       │   DynamicActor      │
-│  (alias for AActor) │       │  + Velocity2D       │
-│                     │       │  + ActionScript     │
-│  Use for:           │       │  + ResourceComponent│
-│  - Backgrounds      │       │  + PatternComponent │
-│  - Obstacles        │       │                     │
-│  - UI elements      │       │  Use for:           │
-│                     │       │  - Players          │
-└─────────────────────┘       │  - Enemies          │
-                              │  - Projectiles      │
-                              └─────────────────────┘
-```
-
-### 8.2. AActor API
+Resources are accessed via **handles** instead of raw pointers. Handles include a generation counter to detect stale references.
 
 ```cpp
-class AActor {
-public:
-    AActor(ECS& ecs, const std::string name);
-    virtual ~AActor();
-
-    Entity getId();
-
-    // Tags
-    std::vector<std::string> getTags();
-    void setTags(const std::vector<std::string> tags);
-    void addTag(const std::string tag);
-    void removeTag(const std::string tag);
-
-    // Transform
-    std::pair<float, float> getPosition();
-    void setPosition(std::pair<float, float> pos);
-    float getRotation();
-    void setRotation(float rotation);
-    void setScale(std::pair<float, float> scale);
-    std::pair<float, float> getScale();
-
-    // Sprite
-    void setTexture(const std::string pathname);
-    void setTextureDimension(rect dimension);
-    void setAnimation(bool state);
-    void setAnimationSpeed(float speed);
-    void setDisplayLayer(int layer);
-
-    // Collision
-    void setCollisionTags(std::vector<std::string> tags);
-    void addCollisionTag(const std::string tag);
-    void removeCollisionTag(const std::string tag);
-};
-```
-
-### 8.3. DynamicActor API
-
-```cpp
-class DynamicActor : public AActor {
-public:
-    DynamicActor(ECS& ecs, bool playable, const std::string name);
-
-    // Resources (Health, Mana, etc.)
-    void addResourceStat(const std::string res_name, ResourceStat& resource);
-    float getMaxResourceStat(const std::string res_name);
-    float getCurrentResourceStat(const std::string res_name);
-    void setCurrentResourceStat(const std::string res_name, float current);
-    void addEmptyEffect(const std::string res_name, std::function<void()> effect);
-
-    // Velocity
-    void setVelocity(std::pair<float, float> velocity);
-    std::pair<float, float> getVelocity();
-
-    // AI Patterns (for non-playable entities)
-    void setPattern(std::vector<std::pair<float, float>> waypoints);
-    void setPatternActive(bool state);
-    void setPatternLoop(bool state);
-    void setPatternSpeed(float speed);
-
-    // Input Callbacks (for playable entities)
-    void bindActionCallbackOnPressed(Action action, ActionCallback callback);
-    void bindActionCallbackPressed(Action action, ActionCallback callback);
-    void bindActionCallbackOnReleased(Action action, ActionCallback callback);
-};
-```
-
----
-
-## 9. Resource Management
-
-### 9.1. Slot Map
-
-A generational index-based container for safe resource handles.
-
-```cpp
-template <typename data_type>
+template <typename T>
 struct handle_t {
     uint32_t id;
     uint32_t generation;
-    
-    bool operator==(const handle_t& handle) const;
-    static handle_t Null();
-};
-
-template <typename data_type>
-class SlotMap {
-public:
-    handle_t<data_type> insert(const data_type& data);
-    bool has(handle_t<data_type> handle);
-    std::optional<std::reference_wrapper<data_type>> get_data(handle_t<data_type> handle);
-    void remove(handle_t<data_type> handle);
 };
 ```
 
-### 9.2. ResourceManager
+### 8.2. ResourceManager API
 
 ```cpp
 template <typename T>
@@ -790,9 +641,11 @@ public:
 
 ---
 
-## 10. Game Engine Integration
+## 9. Engine Integration
 
-### 10.1. ECS Class
+### 9.1. ECS Class
+
+Main engine class combining all subsystems.
 
 ```cpp
 class ECS {
@@ -804,144 +657,83 @@ public:
 
     ECS();
     ECS(unsigned int width, unsigned int height, const std::string& title);
-    
     void update(system_context context);
     sf::RenderWindow& getWindow();
 };
 ```
 
-### 10.2. ClientGameEngine
+### 9.2. ClientGameEngine
+
+High-level game engine wrapper.
 
 ```cpp
 class ClientGameEngine {
 public:
     explicit ClientGameEngine(std::string window_name);
     
+    void setInitFunction(std::function<void(ECS&)> init_func);
+    void setUserFunction(std::function<void(ECS&)> update_func);
+    
     int init();
     int run();
-    
-    void setUserFunction(std::function<void(ECS& ecs)> user_function);
-    void setInitFunction(std::function<void(ECS& ecs)> user_function);
 };
 ```
 
-### 10.3. Usage Example
-
-```cpp
-int main() {
-    ClientGameEngine engine("R-Type");
-
-    // Setup function (called once at start)
-    engine.setInitFunction([](ECS& ecs) {
-        // Create player
-        DynamicActor player(ecs, true, "Player");
-        player.setPosition({100, 300});
-        player.setTexture("assets/player.png");
-        
-        ResourceStat health = {100, 100, 0};
-        player.addResourceStat("health", health);
-        
-        // Bind inputs
-        ecs.input.bindAction("MoveUp", {InputDeviceType::Keyboard, sf::Keyboard::Key::Z});
-        player.bindActionCallbackPressed("MoveUp", [](Registry& reg, system_context ctx, Entity e) {
-            auto& vel = reg.getComponent<Velocity2D>(e);
-            vel.vy = -200.f;
-        });
-    });
-
-    // Update function (called every frame)
-    engine.setUserFunction([](ECS& ecs) {
-        // Custom per-frame logic
-    });
-
-    return engine.run();
-}
-```
+| Method | Description |
+| --- | --- |
+| `setInitFunction` | Called once at startup (create entities, bind inputs) |
+| `setUserFunction` | Called every frame (custom game logic) |
+| `init` | Initialize engine and systems |
+| `run` | Start game loop |
 
 ---
 
-## 11. Creating Custom Systems
+## 10. Creating Custom Systems
 
-### 11.1. System Template
+### 10.1. System Template
 
 ```cpp
-#pragma once
-#include "ISystem.hpp"
-
-class MyCustomSystem : public ISystem {
+class MySystem : public ISystem {
 public:
-    MyCustomSystem() = default;
-    ~MyCustomSystem() = default;
-
     void update(Registry& registry, system_context context) override {
         const auto& entities = registry.getEntities<MyComponent>();
-
+        
         for (auto entity : entities) {
-            if (!registry.hasComponent<OtherRequiredComponent>(entity))
-                continue;
-
-            auto& myComp = registry.getComponent<MyComponent>(entity);
-            auto& otherComp = registry.getComponent<OtherRequiredComponent>(entity);
-
-            // Your logic here
-            myComp.value += otherComp.modifier * context.dt;
+            // Check for required components
+            // Process entity
         }
     }
 };
 ```
 
-### 11.2. Registering Systems
+### 10.2. Registration
 
 ```cpp
-// In ClientGameEngine::init() or your setup code
-_ecs.systems.addSystem<MyCustomSystem>();
-_ecs.systems.addSystem<AnotherSystem>(constructor_arg1, constructor_arg2);
+ecs.systems.addSystem<MySystem>();
+ecs.systems.addSystem<OtherSystem>(constructor_args...);
 ```
 
 ---
 
-## 12. Performance Guidelines
+## 11. Performance Guidelines
 
-### 12.1. Do's
+### 11.1. Best Practices
 
 | Practice | Reason |
 | --- | --- |
 | Keep components small | Better cache utilization |
-| Use contiguous iteration | `getView<T>()` returns dense array |
+| Use `getView<T>()` for iteration | Returns contiguous dense array |
 | Batch similar operations | Process all entities of same type together |
 | Prefer composition | Combine simple components vs. complex ones |
 
-### 12.2. Don'ts
+### 11.2. Anti-Patterns
 
 | Anti-Pattern | Reason |
 | --- | --- |
 | Virtual functions in components | Breaks cache efficiency |
 | Pointers in components | Causes pointer chasing |
 | Large components | Wastes cache space |
-| Nested entity lookups | O(n²) performance |
-
-### 12.3. Iteration Best Practices
-
-```cpp
-// ✓ GOOD - Single iteration over dense array
-const auto& entities = registry.getEntities<Velocity2D>();
-auto& velocities = registry.getView<Velocity2D>();
-
-for (size_t i = 0; i < entities.size(); ++i) {
-    Entity entity = entities[i];
-    if (registry.hasComponent<transform_component_s>(entity)) {
-        auto& vel = velocities[i];
-        auto& pos = registry.getComponent<transform_component_s>(entity);
-        // Process...
-    }
-}
-
-// ✗ BAD - Repeated getComponent calls
-for (auto entity : registry.getEntities<Velocity2D>()) {
-    auto& vel = registry.getComponent<Velocity2D>(entity);  // Extra lookup
-    // ...
-}
-```
+| Nested entity lookups in loops | O(n²) performance |
 
 ---
 
@@ -953,4 +745,3 @@ for (auto entity : registry.getEntities<Velocity2D>()) {
 | [[Technical-Network|Technical-Network]] | Network protocol specification |
 | [[Technical-Client|Technical-Client]] | Client architecture |
 | [[Technical-Server|Technical-Server]] | Server architecture |
-| [[Contributing-Guide|Contributing-Guide]] | Code style guidelines |
