@@ -62,8 +62,9 @@ The project uses **GitHub Actions** for automated checks on every push and pull 
 | Block `dev` push | Direct push to `dev` is forbidden |
 
 **Behavior:**
-- If pushing directly to `main` or `dev`, the job fails
-- All other branches are allowed
+
+* If pushing directly to `main` or `dev`, the job fails
+* All other branches are allowed
 
 **Why:** Forces all changes to go through Pull Requests for code review.
 
@@ -94,12 +95,14 @@ All commit messages must follow the format:
 | `docs` | Documentation changes |
 
 **Allowed patterns:**
-- `feat: <description>`
-- `fix: <description>`
-- `docs: <description>`
-- `Merge ...` (automatic merge commits)
+
+* `feat: <description>`
+* `fix: <description>`
+* `docs: <description>`
+* `Merge ...` (automatic merge commits)
 
 **Examples of valid commits:**
+
 ```
 feat: add multiplayer lobby system
 fix: resolve collision detection bug
@@ -108,6 +111,7 @@ Merge branch 'feature/lobby' into dev
 ```
 
 **Examples of invalid commits:**
+
 ```
 added new feature          ❌ (missing type)
 feature: add lobby         ❌ (wrong type, should be "feat")
@@ -120,14 +124,16 @@ WIP                        ❌ (not descriptive)
 **Tool:** clang-format
 
 **Enforced rules:**
-- Code must conform to the project's `.clang-format` configuration
-- All `.cpp` and `.hpp` files are checked
-- Excludes `build/` and `cmake-build-*/` directories
+
+* Code must conform to the project's `.clang-format` configuration
+* All `.cpp` and `.hpp` files are checked
+* Excludes `build/` and `cmake-build-*/` directories
 
 **Checked directories:**
-- `src/`
-- `tests/`
-- `Network/`
+
+* `src/`
+* `tests/`
+* `Network/`
 
 #### 2.3. Tools Installed
 
@@ -145,8 +151,9 @@ WIP                        ❌ (not descriptive)
 **Depends on:** `commit-and-style`
 
 **Condition:** Only runs if:
-- Event is a `push`
-- Previous jobs succeeded
+
+* Event is a `push`
+* Previous jobs succeeded
 
 **Purpose:** Mirrors the repository to an external Git repository.
 
@@ -227,5 +234,5 @@ new-job-name:
 
 | Document | Description |
 | --- | --- |
-| [[Contributing-Guide|Contributing-Guide]] | Code style and commit conventions |
-| [[Build-Guide|Build-Guide]] | Local build instructions |
+| [How-to-contribute](How-to-contribute) | Contribution guidelines and code style |
+| [Home](Home) | Project overview and architecture |
