@@ -36,10 +36,11 @@ We use a **Data-Oriented Design (DOD)** architecture instead of traditional Obje
 ```
 
 **Problems:**
-- **Pointer Chasing**: Data scattered across memory
-- **Cache Misses**: CPU constantly waiting for RAM
-- **Virtual Functions**: Slow `update()` calls through vtables
-- **Complex Inheritance**: Deep class hierarchies
+
+* **Pointer Chasing**: Data scattered across memory
+* **Cache Misses**: CPU constantly waiting for RAM
+* **Virtual Functions**: Slow `update()` calls through vtables
+* **Complex Inheritance**: Deep class hierarchies
 
 #### Data-Oriented Design Approach
 
@@ -55,10 +56,11 @@ We use a **Data-Oriented Design (DOD)** architecture instead of traditional Obje
 ```
 
 **Advantages:**
-- **Cache Locality**: Same-type data stored contiguously
-- **CPU Efficiency**: Data read in blocks (cache lines)
-- **No Virtual Functions**: Simple structs, no vtables
-- **Composition over Inheritance**: Flexible entity creation
+
+* **Cache Locality**: Same-type data stored contiguously
+* **CPU Efficiency**: Data read in blocks (cache lines)
+* **No Virtual Functions**: Simple structs, no vtables
+* **Composition over Inheritance**: Flexible entity creation
 
 ---
 
@@ -84,11 +86,12 @@ using Entity = uint32_t;
 A component is a **POD (Plain Old Data) struct**. It contains **no logic**, only raw data.
 
 **Rules for Components:**
-- No methods (except constructors)
-- No inheritance
-- No virtual functions
-- Only public data members
-- Prefer primitive types
+
+* No methods (except constructors)
+* No inheritance
+* No virtual functions
+* Only public data members
+* Prefer primitive types
 
 ### 2.3. System
 
@@ -206,7 +209,7 @@ public:
 };
 ```
 
-### 4.2. SparseSet<T>
+### 4.2. SparseSet\<T\>
 
 ```cpp
 template <typename T>
@@ -282,9 +285,9 @@ These components are **generic and reusable** across all games.
 
 | Component | Purpose |
 | --- | --- |
-| **transform_component_s** | Position, scale, and rotation |
+| **transform\_component\_s** | Position, scale, and rotation |
 | **Velocity2D** | Movement speed |
-| **sprite2D_component_s** | Visual representation |
+| **sprite2D\_component\_s** | Visual representation |
 | **TagComponent** | Entity identification |
 | **BoxCollisionComponent** | Collision detection |
 | **ResourceComponent** | Generic resources (health, mana, etc.) |
@@ -350,7 +353,7 @@ struct sprite2D_component_s {
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `handle` | handle_t | Reference to texture in ResourceManager |
+| `handle` | handle\_t | Reference to texture in ResourceManager |
 | `dimension` | rect | Source rectangle for sprite sheets |
 | `is_animated` | bool | Enable frame animation |
 | `animation_speed` | float | Frames per second |
@@ -367,9 +370,10 @@ struct TagComponent {
 ```
 
 Used for:
-- Entity identification ("Player", "Enemy", "Projectile")
-- Collision filtering
-- Group operations
+
+* Entity identification ("Player", "Enemy", "Projectile")
+* Collision filtering
+* Group operations
 
 ### 5.6. Collision Component
 
@@ -390,7 +394,7 @@ struct BoxCollisionComponent {
 | Field | Type | Description |
 | --- | --- | --- |
 | `collision` | CollidedEntity | Entities currently colliding with this one |
-| `tagCollision` | vector<string> | Tags this entity can collide with |
+| `tagCollision` | vector\<string\> | Tags this entity can collide with |
 | `callbackOnCollide` | function | Callback when collision occurs |
 
 ### 5.7. Resource Component
@@ -477,6 +481,7 @@ public:
 ```
 
 **Logic:**
+
 ```
 For each entity with Velocity2D:
     position.x += velocity.vx * deltaTime
@@ -497,6 +502,7 @@ public:
 ```
 
 **Logic:**
+
 ```
 1. Clear all collision lists from previous frame
 2. For each pair of collidable entities:
@@ -520,6 +526,7 @@ public:
 ```
 
 **Logic:**
+
 ```
 For each resource in entity:
     current += regenRate * deltaTime
@@ -554,6 +561,7 @@ public:
 ```
 
 **Logic:**
+
 ```
 For each entity with Sprite:
     Get texture from ResourceManager
@@ -741,7 +749,7 @@ ecs.systems.addSystem<OtherSystem>(constructor_args...);
 
 | Document | Description |
 | --- | --- |
-| [[Architecture|Architecture]] | High-level system overview |
-| [[Technical-Network|Technical-Network]] | Network protocol specification |
-| [[Technical-Client|Technical-Client]] | Client architecture |
-| [[Technical-Server|Technical-Server]] | Server architecture |
+| [Home](Home) | Project overview and architecture |
+| [Technical-Network](Technical-Network) | Network protocol specification |
+| [How-to-contribute](How-to-contribute) | Contribution guidelines |
+| [CI-Documentation](CI-Documentation) | CI/CD pipeline |
