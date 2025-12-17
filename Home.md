@@ -7,9 +7,11 @@ This document provides a comprehensive overview of the R-Type platform architect
 The R-Type project is a networked multiplayer game platform featuring **two distinct games**:
 
 ### 1. R-Type
+
 A classic side-scrolling shooter inspired by the original R-Type arcade game. Players cooperate to fight through waves of enemies and bosses in a space environment.
 
 ### 2. Tu smash pas tu rentres pas (Fighting Game)
+
 A platform fighting game inspired by Super Smash Bros. Players battle against each other in arena-style combat with unique characters and abilities.
 
 Both games share the same underlying architecture: a custom ECS game engine, network infrastructure, and client-server model.
@@ -17,8 +19,6 @@ Both games share the same underlying architecture: a custom ECS game engine, net
 ---
 
 ## System Overview
-
-![Architecture Overview](assets/overview.png)
 
 The platform follows a **client-server architecture** with an **Entity Component System (ECS)** game engine, enabling real-time multiplayer gameplay with synchronized game states across all connected players.
 
@@ -110,11 +110,10 @@ The server is the **single source of truth** for the game state. All game logic 
 
 Traditional object-oriented game design creates deep inheritance hierarchies (Player extends Character extends Entity...). ECS avoids this by using **composition over inheritance**:
 
-- **Flexible**: Create new entity types by combining existing components
-- **Performant**: Systems process components in cache-friendly memory layouts
-- **Maintainable**: Logic is isolated in systems, data is isolated in components
-- **Shared**: Same ECS code runs on both client and server
-
+* **Flexible**: Create new entity types by combining existing components
+* **Performant**: Systems process components in cache-friendly memory layouts
+* **Maintainable**: Logic is isolated in systems, data is isolated in components
+* **Shared**: Same ECS code runs on both client and server
 
 ### Network Layer
 
@@ -147,7 +146,6 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 7. Player is ready to join or create a game room
 8. And when all player is ready to play the game can start
 
-
 ---
 
 ## Security Considerations
@@ -164,10 +162,11 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 ## Related Documentation
 
 | Document | Description |
-| :--- | :--- |
-| [[Technical-ECS]] | Detailed ECS implementation and API reference |
-| [[Technical-Network]] | Network protocol specification and packet formats |
-| [[Contributing-Guide]] | Contribution guidelines and code style |
+| --- | --- |
+| [Technical-ECS](Technical-ECS) | Detailed ECS implementation and API reference |
+| [Technical-Network](Technical-Network) | Network protocol specification and packet formats |
+| [How-to-contribute](How-to-contribute) | Contribution guidelines and code style |
+| [CI-Documentation](CI-Documentation) | CI/CD pipeline documentation |
 
 ---
 
@@ -176,4 +175,3 @@ Traditional object-oriented game design creates deep inheritance hierarchies (Pl
 Found an error? Have suggestions? Want to improve these guides?
 
 Please open an issue or submit a pull request!
-
