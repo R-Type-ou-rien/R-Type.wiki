@@ -13,8 +13,7 @@ This document provides guidelines for contributing to the R-Type project. Please
 5. [Creating Components](#5-creating-components)
 6. [Creating Systems](#6-creating-systems)
 7. [Network Protocol](#7-network-protocol)
-8. [Documentation](#8-documentation)
-9. [Pull Request Process](#9-pull-request-process)
+8. [Pull Request Process](#8-pull-request-process)
 
 ---
 
@@ -36,8 +35,6 @@ This document provides guidelines for contributing to the R-Type project. Please
 2. Install dependencies via vcpkg
 3. Configure with CMake
 4. Build client and server targets
-
-For detailed build instructions, refer to [[Build-Guide|Build-Guide]].
 
 ---
 
@@ -91,12 +88,14 @@ r-type/
 | Type | Convention | Example |
 | --- | --- | --- |
 | **Classes** | PascalCase | `PlayerController`, `RenderSystem` |
-| **Structs (Components)** | snake_case with suffix | `transform_component_s`, `BoxCollisionComponent` |
+| **Structs (Components)** | snake\_case with suffix | `transform_component_s`, `BoxCollisionComponent` |
 | **Functions** | camelCase | `getPosition()`, `updateAll()` |
 | **Variables** | camelCase | `playerHealth`, `entityCount` |
 | **Member variables** | Prefix with `_` | `_registry`, `_systems` |
-| **Constants** | UPPER_SNAKE_CASE | `MAX_ENTITIES`, `DEFAULT_PORT` |
+| **Constants** | UPPER\_SNAKE\_CASE | `MAX_ENTITIES`, `DEFAULT_PORT` |
 | **Template parameters** | Single uppercase or PascalCase | `T`, `Component` |
+
+---
 
 ## 4. Git Workflow
 
@@ -135,7 +134,7 @@ All commits **must** follow this format:
 
 ### 4.4. Merge Commits
 
-Merge commits are automatically allowed
+Merge commits are automatically allowed.
 
 ---
 
@@ -152,19 +151,19 @@ Components are **data-only structs** used by the ECS.
 | **Public members only** | All data must be public |
 | **POD types preferred** | Use primitive types when possible |
 
-### 5.3. Where to Add
+### 5.2. Where to Add
 
 All components go in `src/Engine/Core/Components/StandardComponents.hpp`.
 
-### 5.4. Component Checklist
+### 5.3. Component Checklist
 
 Before submitting a new component:
 
-- [ ] Is it data-only? (no methods except constructors)
-- [ ] Are all members public?
-- [ ] Does it use simple/POD types?
-- [ ] Is it documented with a comment?
-- [ ] Is it added to `StandardComponents.hpp`?
+* Is it data-only? (no methods except constructors)
+* Are all members public?
+* Does it use simple/POD types?
+* Is it documented with a comment?
+* Is it added to `StandardComponents.hpp`?
 
 ---
 
@@ -180,7 +179,7 @@ All systems must inherit from `ISystem` and implement:
 void update(Registry& registry, system_context context) override;
 ```
 
-### 6.3. System Structure
+### 6.2. System Structure
 
 A system should:
 
@@ -188,7 +187,7 @@ A system should:
 2. For each entity, check if required components exist
 3. Process the entity using `context.dt` for time-based calculations
 
-### 6.4. Registration Order
+### 6.3. Registration Order
 
 Systems are executed in the order they are registered. Typical order:
 
@@ -199,16 +198,16 @@ Systems are executed in the order they are registered. Typical order:
 5. BackgroundSystem
 6. RenderSystem
 
-### 6.5. System Checklist
+### 6.4. System Checklist
 
 Before submitting a new system:
 
-- [ ] Does it inherit from `ISystem`?
-- [ ] Does it implement `update()`?
-- [ ] Does it check for required components?
-- [ ] Does it use `context.dt` for time-based logic?
-- [ ] Is it registered in the correct order?
-- [ ] Is it documented?
+* Does it inherit from `ISystem`?
+* Does it implement `update()`?
+* Does it check for required components?
+* Does it use `context.dt` for time-based logic?
+* Is it registered in the correct order?
+* Is it documented?
 
 ---
 
@@ -233,7 +232,7 @@ When adding new network messages, follow the RFC protocol specification.
 1. Choose the appropriate ID range based on category
 2. Define the packet structure in the RFC document
 3. Implement serialization/deserialization
-4. Update [[Technical-Network|Technical-Network]] documentation
+4. Update [Technical-Network](Technical-Network) documentation
 
 ### 7.3. Packet Naming Convention
 
@@ -246,17 +245,17 @@ When adding new network messages, follow the RFC protocol specification.
 
 Before adding a new packet:
 
-- [ ] Is the packet ID in the correct range?
-- [ ] Does it follow the naming convention?
-- [ ] Is it documented in the RFC?
-- [ ] Is serialization/deserialization implemented?
-- [ ] Is the direction (TCP/UDP) appropriate?
+* Is the packet ID in the correct range?
+* Does it follow the naming convention?
+* Is it documented in the RFC?
+* Is serialization/deserialization implemented?
+* Is the direction (TCP/UDP) appropriate?
 
 ---
 
-## 9. Pull Request Process
+## 8. Pull Request Process
 
-### 9.1. Before Creating a PR
+### 8.1. Before Creating a PR
 
 1. Ensure your branch is up to date with `dev`
 2. Run clang-format on all modified files
@@ -269,8 +268,7 @@ Before adding a new packet:
 
 | Document | Description |
 | --- | --- |
-| [[Architecture|Architecture]] | High-level system overview |
-| [[Technical-ECS|Technical-ECS]] | ECS engine specification |
-| [[Technical-Network|Technical-Network]] | Network protocol specification |
-| [[CI-CD|CI-CD]] | Continuous Integration pipeline |
-| [[Build-Guide|Build-Guide]] | Build instructions |
+| [Home](Home) | Project overview and architecture |
+| [Technical-ECS](Technical-ECS) | ECS engine specification |
+| [Technical-Network](Technical-Network) | Network protocol specification |
+| [CI-Documentation](CI-Documentation) | CI/CD pipeline documentation |
