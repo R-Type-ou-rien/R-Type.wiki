@@ -88,7 +88,7 @@ r-type/
 | Type | Convention | Example |
 | --- | --- | --- |
 | **Classes** | PascalCase | `PlayerController`, `RenderSystem` |
-| **Structs (Components)** | snake\_case with suffix | `TransformComponent`, `BoxCollisionComponent` |
+| **Structs (Components)** | PascalCase  | `TransformComponent`, `BoxCollisionComponent` |
 | **Functions** | camelCase | `getPosition()`, `updateAll()` |
 | **Variables** | camelCase | `playerHealth`, `entityCount` |
 | **Member variables** | Prefix with `_` | `_registry`, `_systems` |
