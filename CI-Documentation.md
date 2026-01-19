@@ -1,238 +1,211 @@
 # CI/CD Pipeline Documentation
 
-This document describes the Continuous Integration and Continuous Deployment pipeline for the R-Type project.
-
----
-
 ## Overview
 
-The project uses **GitHub Actions** for automated checks on every push and pull request. The pipeline ensures code quality, enforces commit conventions, and mirrors the repository.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      PUSH / PULL REQUEST                     │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│              1. CHECK BRANCH POLICY                          │
-│                                                              │
-│  • Block direct pushes to main and dev                      │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│              2. COMMIT & STYLE CHECKS                        │
-│                                                              │
-│  • Validate commit message format                           │
-│  • Check C++ code style (clang-format)                      │
-│  • Run linter (cpplint)                                     │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│              3. MIRROR TO REPOSITORY                         │
-│                                                              │
-│  • Push to mirror repository (if checks pass)               │
-└─────────────────────────────────────────────────────────────┘
-```
+The R-Type project implements automated quality checks through **GitHub Actions**, running on every push and pull request. The pipeline validates code quality, enforces commit conventions, and mirrors the repository.
 
 ---
 
 ## Workflow Triggers
 
-| Event | Branches | Description |
-| --- | --- | --- |
-| `push` | All branches (`**`) | Triggered on every push |
-| `pull_request` | `main`, `dev` | Triggered on PR to protected branches |
+The CI/CD system activates on:
+
+| Event | Condition |
+|-------|-----------|
+| **Push** | All branches |
+| **Pull Request** | Targeting `main` or `dev` branches |
 
 ---
 
-## Pipeline Jobs
+## Pipeline Architecture
 
-### Job 1: Check Branch Policy
+The CI/CD process follows three sequential jobs:
 
-**Name:** `check-branch-policy`
-
-**Purpose:** Prevents direct pushes to protected branches.
-
-| Check | Description |
-| --- | --- |
-| Block `main` push | Direct push to `main` is forbidden |
-| Block `dev` push | Direct push to `dev` is forbidden |
-
-**Behavior:**
-
-* If pushing directly to `main` or `dev`, the job fails
-* All other branches are allowed
-
-**Why:** Forces all changes to go through Pull Requests for code review.
+```
+┌─────────────────────┐     ┌──────────────────────┐     ┌─────────────────┐
+│  Branch Policy      │ ──► │  Code Quality        │ ──► │  Repository     │
+│  Enforcement        │     │  Validation          │     │  Mirroring      │
+└─────────────────────┘     └──────────────────────┘     └─────────────────┘
+```
 
 ---
 
-### Job 2: Commit Message & Code Style
+## Job 1: Branch Policy Enforcement
 
-**Name:** `commit-and-style`
+This job **prevents direct pushes to protected branches** (`main` and `dev`), forcing all changes through pull requests for mandatory code review.
 
-**Depends on:** `check-branch-policy`
+### Purpose
+- Ensure code review before merging
+- Maintain branch integrity
+- Enforce team collaboration workflow
 
-**Purpose:** Ensures code quality and commit conventions.
+### Behavior
+- If a direct push to `main` or `dev` is detected, the job **fails**
+- All changes must go through a Pull Request
 
-#### 2.1. Commit Message Validation
+---
 
-All commit messages must follow the format:
+## Job 2: Commit & Code Quality Validation
 
+This job performs **three automated checks**:
+
+### 2.1 Commit Message Format
+
+Messages must follow the pattern:
 ```
 <type>: <description>
 ```
 
-**Allowed types:**
+#### Valid Types
 
 | Type | Description |
-| --- | --- |
-| `feat` | New feature |
-| `fix` | Bug fix |
+|------|-------------|
+| `feat` | New features |
+| `fix` | Bug fixes |
 | `docs` | Documentation changes |
+| `refactor` | Code refactoring |
+| `test` | Adding or updating tests |
+| `chore` | Maintenance tasks |
 
-**Allowed patterns:**
+#### Examples
 
-* `feat: <description>`
-* `fix: <description>`
-* `docs: <description>`
-* `Merge ...` (automatic merge commits)
-
-**Examples of valid commits:**
-
-```
+```bash
+# Valid
 feat: add multiplayer lobby system
 fix: resolve collision detection bug
 docs: update README with build instructions
-Merge branch 'feature/lobby' into dev
+refactor: update global debug system variable to function
+
+# Invalid
+Added new feature          # Missing type prefix
+feat - new lobby           # Wrong separator (use colon)
+FEAT: uppercase type       # Types must be lowercase
 ```
 
-**Examples of invalid commits:**
+### 2.2 C++ Code Styling (clang-format)
 
+The pipeline enforces code style conformance using **clang-format** with the project's configuration.
+
+#### Checked Directories
+- `src/`
+- `tests/`
+- `Network/`
+
+#### Excluded
+- `build*/` directories
+- `vcpkg*/` directories
+
+#### Running Locally
+
+```bash
+# Check formatting
+find src tests -name "*.cpp" -o -name "*.hpp" | xargs clang-format --dry-run -Werror
+
+# Auto-fix formatting
+find src tests -name "*.cpp" -o -name "*.hpp" | xargs clang-format -i
 ```
-added new feature          ❌ (missing type)
-feature: add lobby         ❌ (wrong type, should be "feat")
-fix - resolve bug          ❌ (wrong separator, should be ":")
-WIP                        ❌ (not descriptive)
+
+### 2.3 C++ Linting (cpplint)
+
+The **cpplint** tool validates C++ code against Google's C++ style guide with project-specific adjustments.
+
+#### Running Locally
+
+```bash
+cpplint --recursive src/ tests/
 ```
-
-#### 2.2. C++ Code Style Check
-
-**Tool:** clang-format
-
-**Enforced rules:**
-
-* Code must conform to the project's `.clang-format` configuration
-* All `.cpp` and `.hpp` files are checked
-* Excludes `build/` and `cmake-build-*/` directories
-
-**Checked directories:**
-
-* `src/`
-* `tests/`
-* `Network/`
-
-#### 2.3. Tools Installed
-
-| Tool | Purpose |
-| --- | --- |
-| `clang-format` | C++ code formatting |
-| `cpplint` | C++ linting |
 
 ---
 
-### Job 3: Mirror to Repository
+## Job 3: Repository Mirroring
 
-**Name:** `push_to_mirror`
+Upon successful completion of previous checks, this job **mirrors the repository** to an external Git repository.
 
-**Depends on:** `commit-and-style`
+### Purpose
+- Backup to secondary location
+- Epitech repository synchronization
+- External stakeholder access
 
-**Condition:** Only runs if:
-
-* Event is a `push`
-* Previous jobs succeeded
-
-**Purpose:** Mirrors the repository to an external Git repository.
-
-**Configuration:**
-
-| Parameter | Value |
-| --- | --- |
-| Target repository | Configured via workflow |
-| Authentication | SSH private key (secret) |
-
----
-
-## Secrets Required
-
-| Secret Name | Description |
-| --- | --- |
-| `GIT_SSH_PRIVATE_KEY` | SSH key for mirror repository access |
-
----
-
-## Permissions
-
-| Permission | Level | Purpose |
-| --- | --- | --- |
-| `contents` | write | Push to mirror repository |
-| `pull-requests` | read | Read PR information |
+### Requirements
+- SSH key configured as `GIT_SSH_PRIVATE_KEY` secret
+- Write access to the mirror repository
 
 ---
 
 ## Job Dependencies
 
+Jobs execute **sequentially** - failure at any stage halts subsequent execution:
+
 ```
-┌─────────────────────┐
-│ check-branch-policy │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  commit-and-style   │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│   push_to_mirror    │
-└─────────────────────┘
-```
-
-All jobs run sequentially. If any job fails, subsequent jobs are skipped.
-
----
-
-## Adding New CI Jobs
-
-When adding new jobs to the pipeline:
-
-1. **Define the job** in the workflow YAML file
-2. **Set dependencies** using `needs:` if required
-3. **Add conditions** using `if:` for conditional execution
-4. **Document** the job in this file
-
-### Job Template
-
-```yaml
-new-job-name:
-  name: Human Readable Name
-  runs-on: ubuntu-latest
-  needs: [previous-job]  # Optional
-  if: condition          # Optional
-  steps:
-    - name: Step description
-      run: |
-        # Commands here
+Branch Policy ───► Code Validation ───► Mirroring
+     │                   │                  │
+     ▼                   ▼                  ▼
+   FAIL?              FAIL?              COMPLETE
+     │                   │
+     ▼                   ▼
+   STOP                STOP
 ```
 
 ---
 
-## Related Documentation
+## Configuration Requirements
 
-| Document | Description |
-| --- | --- |
-| [How-to-contribute](How-to-contribute) | Contribution guidelines and code style |
-| [Home](Home) | Project overview and architecture |
+### GitHub Secrets
+
+| Secret | Purpose |
+|--------|---------|
+| `GIT_SSH_PRIVATE_KEY` | SSH key for mirror repository access |
+
+### Permissions
+
+The workflow requires:
+- **Write** access to repository contents
+- **Read** access to pull requests
+
+---
+
+## Workflow File Location
+
+```
+.github/workflows/ci.yml
+```
+
+---
+
+## Troubleshooting
+
+### Commit Message Rejected
+
+```bash
+# View recent commit messages
+git log --oneline -5
+
+# Amend last commit message
+git commit --amend -m "feat: proper commit message"
+
+# For older commits, use interactive rebase
+git rebase -i HEAD~3
+```
+
+### Formatting Issues
+
+```bash
+# Install clang-format
+sudo apt install clang-format  # Ubuntu/Debian
+sudo dnf install clang-tools-extra  # Fedora
+
+# Auto-format all files
+find src tests -name "*.cpp" -o -name "*.hpp" | xargs clang-format -i
+
+# Commit the formatting fixes
+git add .
+git commit -m "fix: apply clang-format styling"
+```
+
+### Branch Policy Violation
+
+If you accidentally pushed to `main` or `dev`:
+
+1. Create a new branch from your changes
+2. Reset the protected branch to its previous state
+3. Create a Pull Request from your new branch
