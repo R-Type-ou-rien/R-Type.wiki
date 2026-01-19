@@ -473,47 +473,6 @@ struct GoodComponent {
     // No methods - logic goes in systems
 };
 
-// BAD - Nested lookup in loop
-for (auto entity : view) {
-    auto& parent = registry.getComponent<Parent>(entity);
-    auto& parentTransform = registry.getComponent<transform_component_s>(parent.entity);
-    // Pointer chasing on every iteration!
-}
-
-// GOOD - Cache parent transforms first
-std::unordered_map<Entity, transform_component_s*> parentCache;
-// ... populate cache ...
-for (auto entity : view) {
-    auto* parentTransform = parentCache[parent.entity];  // O(1) lookup
-}
-```
-
----
-
-## Memory Layout Visualization
-
-```
-Traditional OOP (scattered heap allocations):
-┌─────┐    ┌─────┐    ┌─────┐    ┌─────┐
-│Obj1 │───►│Obj2 │───►│Obj3 │───►│Obj4 │
-└─────┘    └─────┘    └─────┘    └─────┘
-  ↓          ↓          ↓          ↓
-Random     Random     Random     Random
- heap       heap       heap       heap
- addr       addr       addr       addr
-
-ECS (contiguous component arrays):
-Transform Components:
-┌──────┬──────┬──────┬──────┬──────┬──────┐
-│  T1  │  T2  │  T3  │  T4  │  T5  │  T6  │  ← Cache-friendly!
-└──────┴──────┴──────┴──────┴──────┴──────┘
-
-Velocity Components:
-┌──────┬──────┬──────┬──────┐
-│  V1  │  V2  │  V3  │  V4  │  ← Cache-friendly!
-└──────┴──────┴──────┴──────┘
-```
-
 ---
 
 ## File Locations
