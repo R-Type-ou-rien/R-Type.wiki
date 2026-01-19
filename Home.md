@@ -1,177 +1,209 @@
-# R-Type Platform Architecture
+# R-Type - Wiki Home
 
-This document provides a comprehensive overview of the R-Type platform architecture, covering the system design, component interactions, and high-level technical decisions. For detailed technical specifications, refer to the related documentation linked at the end.
+Welcome to the **R-Type** project wiki! This is a networked multiplayer game platform developed as an Epitech project.
 
-## Project Overview
+## Overview
 
-The R-Type project is a networked multiplayer game platform featuring **two distinct games**:
+The R-Type project consists of two networked multiplayer games sharing the same underlying architecture:
 
-### 1. R-Type
+| Game | Description |
+|------|-------------|
+| **R-Type** | A classic side-scrolling shooter inspired by the original R-Type arcade game (up to 4 players) |
+| **Tu smash pas tu rentres pas** | A platform fighting game inspired by Super Smash Bros |
 
-A classic side-scrolling shooter inspired by the original R-Type arcade game. Players cooperate to fight through waves of enemies and bosses in a space environment.
-
-### 2. Tu smash pas tu rentres pas (Fighting Game)
-
-A platform fighting game inspired by Super Smash Bros. Players battle against each other in arena-style combat with unique characters and abilities.
-
-Both games share the same underlying architecture: a custom ECS game engine, network infrastructure, and client-server model.
+Both utilize a custom ECS game engine, network infrastructure, and client-server model.
 
 ---
 
-## System Overview
+## Quick Start - Launch Commands
 
-The platform follows a **client-server architecture** with an **Entity Component System (ECS)** game engine, enabling real-time multiplayer gameplay with synchronized game states across all connected players.
+### Prerequisites
 
-### Architecture Layers
+- **Linux** (Ubuntu/Fedora/Arch)
+- **Git** with submodules support
+- **CMake** 3.16+
+- **C++20 compatible compiler** (GCC 11+ / Clang 14+)
 
-The system is organized into five distinct layers:
+### Build & Run
 
-1. **Client Layer** - Game client handling graphics, sound, and player input
-2. **Server Layer** - Authoritative game server managing game logic and state
-3. **Network Layer** - Communication protocol between clients and server
-4. **Game Engine Layer** - Custom ECS engine shared between client and server
-5. **Build System** - Cross-platform compilation and dependency management
+All commands are executed from the project root directory.
 
-### Technology Stack
+#### Option 1: Using the automated script (Recommended)
+
+```bash
+# Build both client and server
+./launch_project/linux_exec.sh
+
+# Build client only
+./launch_project/linux_exec.sh client
+
+# Build server only
+./launch_project/linux_exec.sh server
+
+# Build Smash game
+./launch_project/linux_exec.sh smash
+
+# Clean all builds
+./launch_project/linux_exec.sh clean
+```
+
+#### Option 2: Manual build with CMake
+
+```bash
+# Initialize vcpkg submodule
+git submodule update --init --recursive
+./vcpkg/bootstrap-vcpkg.sh
+
+# Install dependencies
+export VCPKG_DEFAULT_TRIPLET=x64-linux
+./vcpkg/vcpkg install
+
+# Build Client
+cmake -B build-client -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DBUILD_SERVER=OFF \
+    -DCMAKE_TOOLCHAIN_FILE="./vcpkg/scripts/buildsystems/vcpkg.cmake" \
+    -DVCPKG_TARGET_TRIPLET=x64-linux
+cmake --build build-client
+
+# Build Server
+cmake -B build-server -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DBUILD_SERVER=ON \
+    -DCMAKE_TOOLCHAIN_FILE="./vcpkg/scripts/buildsystems/vcpkg.cmake" \
+    -DVCPKG_TARGET_TRIPLET=x64-linux
+cmake --build build-server
+```
+
+### Running the Game
+
+```bash
+# Start the server (default port: 8000 TCP, 7777 UDP)
+./build-server/r-type_server [port]
+
+# Start the client
+./build-client/r-type_client [host] [port]
+
+# Examples:
+./build-server/r-type_server 8000
+./build-client/r-type_client localhost 8000
+```
+
+### Build Options
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `BUILD_SERVER` | Build server instead of client | `OFF` |
+| `BUILD_SMASH` | Build Smash game instead of R-Type | `OFF` |
+| `BUILD_TESTS` | Enable unit tests compilation | `OFF` |
+
+---
+
+## System Architecture
+
+The platform employs a **client-server architecture** with an **Entity Component System (ECS)** game engine organized into five layers:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        CLIENT                               │
+├──────────────────────────┬──────────────────────────────────┤
+│  TCP (Port 8000)         │      UDP (Port 7777)             │
+│  • Authentication        │  • Player Input (60Hz)           │
+│  • Lobby Management      │  • Game State Snapshots          │
+│  • Chat                  │  • Entity Updates                │
+│                          │  • Voice Chat (VoIP)             │
+└──────────────────────────┴──────────────────────────────────┘
+                          ↕
+┌─────────────────────────────────────────────────────────────┐
+│                   AUTHORITATIVE SERVER                      │
+│                                                             │
+│  TCP Listener ↔ Game Logic (ECS) ↔ UDP Listener            │
+│  (Port 8000)    - Collisions         (Port 7777)           │
+│                 - Physics                                   │
+│                 - State Broadcasting                        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Technology Stack
 
 | Component | Technology | Purpose |
-| --- | --- | --- |
-| **Game Engine** | Custom ECS (C++) | Entity Component System for game logic |
-| **Graphics** | SFML 3.0 | 2D rendering and sprite management |
-| **Networking** | Asio / PortAudio | UDP/TCP communication |
-| **Build System** | CMake | Cross-platform build configuration |
-| **Package Manager** | vcpkg | Dependency management |
-| **Platform** | Linux / Windows | Target operating systems |
+|-----------|-----------|---------|
+| Game Engine | Custom ECS (C++20) | Entity Component System logic |
+| Graphics | SFML 3.0 | 2D rendering |
+| Networking | Asio | TCP/UDP communication |
+| Audio | PortAudio + Opus | Voice chat (VoIP) |
+| Build System | CMake | Cross-platform configuration |
+| Package Manager | vcpkg | Dependency management |
+| JSON | nlohmann-json | Configuration files |
 
 ---
 
-## Component Details
+## Documentation Index
 
-### Client Layer
+### Getting Started
+- [Getting Started](Getting-Started) - Installation and first steps
+- [How to Contribute](How-to-contribute) - Contribution guidelines
 
-#### Game Client
+### Technical Documentation
+- [Technical Architecture](Technical-Architecture) - Overall system architecture
+- [Technical ECS](Technical-ECS) - Entity Component System details
+- [Technical Network](Technical-Network) - Network protocol specification
+- [Technical Components](Technical-Components) - Component reference
+- [Technical Systems](Technical-Systems) - System reference
 
-The client is responsible for everything the player sees and interacts with directly.
-
-* **Key Features**:
-  + Real-time 2D rendering with sprite animations
-  + Input handling for player controls (keyboard/controller)
-  + Local movement prediction for responsive controls
-  + State synchronization with server corrections
-  + Audio management for sound effects and music
-  + Menu system and UI rendering
-
-#### Input System
-
-* **Responsibilities**:
-  + Keyboard and controller input capture
-  + Key binding configuration
-  + Local input processing before sending to server
-
-### Server Layer
-
-#### Game Server
-
-The server is the **single source of truth** for the game state. All game logic decisions happen on the server to prevent cheating and ensure all players see the same game.
-
-* **Responsibilities**:
-  + Authoritative game state management
-  + Player connection and disconnection handling
-  + Game room/lobby management
-  + Enemy spawning and behavior patterns
-  + Character abilities and physics
-  + Collision detection and resolution
-  + Score and progression tracking
-  + Broadcasting state updates to all clients
-
-#### Room System
-
-* **Function**: Multi-room game session management
-* **Key Features**:
-  + Dynamic room creation and destruction
-  + Game state isolation per room
-  + Configurable maximum players per room
+### Development
+- [CI Documentation](CI-Documentation) - CI/CD pipeline details
 
 ---
 
-### Game Engine Layer (ECS)
+## Core Concepts
 
-#### What is ECS?
+### ECS Architecture
 
-**Entity Component System (ECS)** is an architectural pattern that separates game objects into three concepts:
+The system uses **composition over inheritance**, separating:
+- **Entities**: Unique identifiers for game objects
+- **Components**: Pure data structures (no logic)
+- **Systems**: Logic that processes entities with specific components
 
-| Concept | What it is | Example |
-| --- | --- | --- |
-| **Entity** | A unique identifier (ID number) representing any game object | Player #1, Enemy #42, Bullet #156 |
-| **Component** | Pure data attached to an entity (no logic) | Position (x, y), Health (100 HP), Sprite (texture) |
-| **System** | Logic that processes entities with specific components | "Move all entities that have Position + Velocity" |
+### Server Authority
 
-#### Why ECS?
+> "Server decides all game outcomes; clients display results"
 
-Traditional object-oriented game design creates deep inheritance hierarchies (Player extends Character extends Entity...). ECS avoids this by using **composition over inheritance**:
+This prevents cheating and maintains state consistency across all connected players.
 
-* **Flexible**: Create new entity types by combining existing components
-* **Performant**: Systems process components in cache-friendly memory layouts
-* **Maintainable**: Logic is isolated in systems, data is isolated in components
-* **Shared**: Same ECS code runs on both client and server
+### Network Flow
 
-### Network Layer
-
-#### Protocol Overview
-
-* **UDP**: Used for real-time game state
-* **TCP**: Used for login, room management
-
-#### Key Concepts
-
-| Concept | Description |
-| --- | --- |
-| **Authoritative Server** | Server decides all game outcomes; clients display results |
-| **Client Prediction** | Client predicts movement locally for responsiveness |
-| **Server Reconciliation** | Client corrects its state when server disagrees |
-| **Entity Interpolation** | Smooth rendering of other players between updates |
+- **TCP**: Authentication, room management, chat (reliable)
+- **UDP**: Real-time game state with client prediction and server reconciliation (fast)
 
 ---
 
-## Data Flow
+## Project Structure
 
-### Player Connection Flow
-
-1. Client opens the game and reaches the main menu
-2. Player enters identification for connect to the game
-3. Client sends `CONNECT` request via TCP
-4. Server validates the connection and creates a player slot
-5. Server sends `CONNECTED` with player ID and lobby state
-6. Client displays the lobby with available rooms
-7. Player is ready to join or create a game room
-8. And when all player is ready to play the game can start
-
----
-
-## Security Considerations
-
-| Measure | Description |
-| --- | --- |
-| **Server Authority** | Server validates all actions; clients cannot cheat game state |
-| **Input Validation** | Server rejects invalid or impossible inputs |
-| **Rate Limiting** | Maximum packets per second per client to prevent flooding |
-| **Timeout Handling** | Inactive clients are disconnected after timeout period |
+```
+R-Type/
+├── src/
+│   ├── Engine/           # Shared game engine (ECS, systems, components)
+│   ├── Network/          # Networking layer (TCP/UDP, protocol)
+│   ├── RType/            # R-Type game implementation
+│   └── Smash/            # Smash game implementation
+├── tests/                # Unit tests (Google Test)
+├── launch_project/       # Build scripts
+├── vcpkg.json           # Dependencies manifest
+└── CMakeLists.txt       # Build configuration
+```
 
 ---
 
-## Related Documentation
+## Default Ports
 
-| Document | Description |
-| --- | --- |
-| [Technical-ECS](Technical-ECS) | Detailed ECS implementation and API reference |
-| [Technical-Network](Technical-Network) | Network protocol specification and packet formats |
-| [How-to-contribute](How-to-contribute) | Contribution guidelines and code style |
-| [CI-Documentation](CI-Documentation) | CI/CD pipeline documentation |
+| Protocol | Port | Usage |
+|----------|------|-------|
+| TCP | 8000 | Authentication, lobby, chat |
+| UDP | 7777 | Gameplay, state synchronization, voice |
 
 ---
 
-## Feedback
+## Links
 
-Found an error? Have suggestions? Want to improve these guides?
-
-Please open an issue or submit a pull request!
+- [GitHub Repository](https://github.com/R-Type-ou-rien/R-Type)
+- [Issues](https://github.com/R-Type-ou-rien/R-Type/issues)
+- [Pull Requests](https://github.com/R-Type-ou-rien/R-Type/pulls)
