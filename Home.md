@@ -85,16 +85,6 @@ cmake --build build-server
 ./build-client/r-type_client localhost 8000
 ```
 
-### Build Options
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `BUILD_SERVER` | Build server instead of client | `OFF` |
-| `BUILD_SMASH` | Build Smash game instead of R-Type | `OFF` |
-| `BUILD_TESTS` | Enable unit tests compilation | `OFF` |
-
----
-
 ## System Architecture
 
 The platform employs a **client-server architecture** with an **Entity Component System (ECS)** game engine organized into five layers:
@@ -191,19 +181,3 @@ R-Type/
 └── CMakeLists.txt       # Build configuration
 ```
 
----
-
-## Default Ports
-
-| Protocol | Port | Usage |
-|----------|------|-------|
-| TCP | 8000 | Authentication, lobby, chat |
-| UDP | 7777 | Gameplay, state synchronization, voice |
-
----
-
-## Links
-
-- [GitHub Repository](https://github.com/R-Type-ou-rien/R-Type)
-- [Issues](https://github.com/R-Type-ou-rien/R-Type/issues)
-- [Pull Requests](https://github.com/R-Type-ou-rien/R-Type/pulls)
