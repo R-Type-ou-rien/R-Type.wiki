@@ -561,12 +561,3 @@ struct SessionToken {
 | Security | Server-authoritative | Anti-cheat foundation |
 
 ---
-
-## References
-
-1. **Data-Oriented Design**: Richard Fabian, "Data-Oriented Design" (2018)
-2. **Game Networking**: Glenn Fiedler, "Networking for Game Programmers" (gafferongames.com)
-3. **ECS Architecture**: Sandy Maguire, "Entity Component Systems" (2020)
-4. **Opus Codec**: RFC 6716 - Definition of the Opus Audio Codec
-5. **Asio Documentation**: think-async.com/Asio
-6. **SFML Documentation**: sfml-dev.org/documentation
