@@ -1,287 +1,397 @@
-# Technical Documentation: Network Protocol
+# Technical Documentation - Network Protocol
 
-This document provides the complete technical specification for the R-Type Game Network Protocol (RGNP). For high-level architecture overview, refer to [Home](Home).
+## Overview
 
----
-
-## Document Information
-
-| Metadata | Details |
-| --- | --- |
-| **Document** | Technical Specification |
-| **Project** | R-Type |
-| **Protocol Version** | 2.0 |
-| **Date** | 19/11/2025 |
-| **Status** | To Validate |
-| **TCP Port** | 8000 |
-| **UDP Port** | 7777 |
+The **R-Type Game Network Protocol (RGNP) v2.0** specifies a hybrid communication architecture combining TCP and UDP channels for multiplayer gameplay.
 
 ---
 
-## 1. Protocol Overview
+## Core Architecture
 
-### 1.1. Transport Architecture
+### Transport Channels
 
-The protocol uses a **hybrid architecture** with two distinct communication channels:
+| Channel | Protocol | Port | Purpose |
+|---------|----------|------|---------|
+| Control | TCP | 8000 | Authentication, lobby management, chat |
+| Real-Time | UDP | 7777 | Gameplay state, voice communication |
 
-| Channel | Port | Protocol | Use Case | Characteristics |
-| --- | --- | --- | --- | --- |
-| **Control Channel** | 8000 | TCP | Auth, Lobby, Chat, Critical Events | Reliable, Ordered |
-| **Real-Time Channel** | 7777 | UDP | Gameplay, VoIP | Fast, Loss-Tolerant |
+### Why Hybrid?
 
-### 1.2. Data Conventions
+| Aspect | TCP | UDP |
+|--------|-----|-----|
+| Reliability | Guaranteed delivery | Best-effort |
+| Ordering | In-order | Out-of-order possible |
+| Latency | Higher (ACKs) | Lower |
+| Use case | Critical data | Real-time updates |
 
-| Convention | Specification |
-| --- | --- |
-| **Byte Order** | Big Endian (Network Byte Order) |
-| **Text Encoding** | UTF-8 |
-| **String Format** | Length-prefixed or engine-defined |
+```
+┌─────────────────────────────────────────────────────────────┐
+│                         CLIENT                              │
+├────────────────────────┬────────────────────────────────────┤
+│     TCP (Port 8000)    │         UDP (Port 7777)            │
+│  • Login/Register      │  • Player Input (60 Hz)            │
+│  • Lobby Operations    │  • Entity Updates                  │
+│  • Chat Messages       │  • Position Snapshots              │
+│  • Game Events         │  • Voice Packets                   │
+└────────────────────────┴────────────────────────────────────┘
+                         ↕ Network
+┌─────────────────────────────────────────────────────────────┐
+│                    AUTHORITATIVE SERVER                     │
+│                                                             │
+│  TCP Listener ←──────→ Game Logic ←──────→ UDP Listener    │
+│   (Auth/Lobby)          (ECS)              (Gameplay)       │
+└─────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## 2. Packet Structure
+## Packet Format
 
-### 2.1. Header Format
+### Header Structure (10 bytes)
 
-Every packet (TCP and UDP) **MUST** begin with this 10-byte header:
+```
+┌──────────┬───────────┬─────────────┬────────────────┐
+│  Magic   │ Packet ID │ Sequence ID │ Payload Length │
+│ (2 bytes)│ (2 bytes) │  (2 bytes)  │   (4 bytes)    │
+└──────────┴───────────┴─────────────┴────────────────┘
+```
 
 | Field | Size | Description |
-| --- | --- | --- |
-| **Magic Number** | 4 bytes | Protocol identifier (constant) |
-| **Packet ID** | 2 bytes | Message type identifier (see section 3) |
-| **Sequence ID** | 2 bytes | Incremental packet counter |
-| **Payload Length** | 2 bytes | Size of payload in bytes |
+|-------|------|-------------|
+| Magic | 2 bytes | `0x5254` ("RT" for R-Type) |
+| Packet ID | 2 bytes | Message type identifier |
+| Sequence ID | 2 bytes | For ordering/deduplication |
+| Payload Length | 4 bytes | Body size in bytes |
+
+### Data Standards
+
+| Standard | Value |
+|----------|-------|
+| Byte Order | Big Endian |
+| Text Encoding | UTF-8 |
+| Max Packet Size | 1400 bytes |
 
 ---
 
-## 3. Message Dictionary
+## Six-Phase Communication Model
 
-### 3.1. Packet ID Ranges
+### Phase 1: Connection & Authentication (TCP)
 
-| Range | Category | Channel |
-| --- | --- | --- |
-| `0x0001 - 0x00FF` | Connection & Authentication | TCP |
-| `0x0100 - 0x01FF` | Lobby & Room Management | TCP |
-| `0x0200 - 0x02FF` | Game Launch | TCP |
-| `0x1000 - 0x1FFF` | Gameplay (Real-time) | UDP |
-| `0x3000 - 0x3FFF` | Text Chat | TCP |
-| `0x4000 - 0x4FFF` | Voice Chat (VoIP) | UDP |
-| `0x5000 - 0x5FFF` | Critical Game Events | TCP |
-
----
-
-## 4. Phase 1: Connection & Authentication (TCP)
-
-### 4.1. Connection Messages Reference
+Handles user registration, login, and session management.
 
 | Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x0001` | C_REGISTER | Client → Server | Account creation request |
-| `0x0002` | S_REGISTER_OK | Server → Client | Registration successful |
-| `0x0003` | S_REGISTER_KO | Server → Client | Registration failed |
-| `0x0004` | C_LOGIN | Client → Server | Login request |
-| `0x0005` | S_LOGIN_OK | Server → Client | Login successful |
-| `0x0006` | S_LOGIN_KO | Server → Client | Login failed |
-| `0x0007` | C_DISCONNECT | Client → Server | Voluntary disconnection |
-| `0x0009` | C_REJOIN | Client → Server | Quick reconnection via token |
-| `0x000A` | S_REJOIN_OK | Server → Client | Reconnection accepted |
-| `0x000B` | S_REJOIN_KO | Server → Client | Reconnection refused |
+|-----------|------|-----------|-------------|
+| `0x0001` | C_CONNECT | C → S | Initial connection request |
+| `0x0002` | S_CONNECT_ACK | S → C | Connection accepted |
+| `0x0003` | C_REGISTER | C → S | Create new account |
+| `0x0004` | S_REGISTER_RESULT | S → C | Registration result |
+| `0x0005` | C_LOGIN | C → S | Login with credentials |
+| `0x0006` | S_LOGIN_RESULT | S → C | Login result + session token |
+| `0x0007` | C_ANONYMOUS_LOGIN | C → S | Guest login |
+| `0x0008` | S_SESSION_TOKEN | S → C | Session token for reconnection |
+| `0x0009` | C_LOGOUT | C → S | Disconnect cleanly |
+| `0x000A` | S_DISCONNECT | S → C | Server-initiated disconnect |
+| `0x000B` | C_HEARTBEAT | C → S | Keep-alive ping |
 
----
+#### Login Packet Example
 
-## 5. Phase 2: Lobby & Room Management (TCP)
+```cpp
+// C_LOGIN (0x0005) payload
+struct LoginPacket {
+    uint8_t usernameLength;
+    char username[usernameLength];
+    uint8_t passwordHash[32];  // SHA-256
+};
 
-### 5.1. Lobby Messages Reference
+// S_LOGIN_RESULT (0x0006) payload
+struct LoginResultPacket {
+    uint8_t success;           // 0 = fail, 1 = success
+    uint32_t playerId;         // Assigned player ID
+    uint8_t tokenLength;
+    char sessionToken[tokenLength];
+};
+```
 
-| Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x0101` | C_LIST_ROOMS | Client → Server | Request room list |
-| `0x0102` | S_ROOMS_LIST | Server → Client | Room list response |
-| `0x0103` | C_JOIN_ROOM | Client → Server | Join specific room |
-| `0x0104` | S_ROOM_JOINED | Server → Client | Join confirmation |
-| `0x0105` | S_PLAYER_JOINED | Server → Broadcast | New player notification |
-| `0x0106` | S_ROOM_NOT_JOINED | Server → Client | Join refused |
-| `0x0107` | C_ROOM_LEAVE | Client → Server | Leave room |
-| `0x0108` | S_PLAYER_LEAVE | Server → Broadcast | Player left notification |
-| `0x010E` | C_KICK_PLAYER | Client → Server | Host kicks player |
-| `0x010F` | S_PLAYER_KICKED | Server → Broadcast | Player kicked notification |
-| `0x0110` | C_PROMOTE_HOST | Client → Server | Transfer host role |
-| `0x0111` | S_HOST_CHANGED | Server → Broadcast | Host changed notification |
-| `0x0115` | C_QUICK_MATCH | Client → Server | Auto-join game |
-| `0x0116` | S_QUICK_MATCH_FOUND | Server → Client | Match found |
-| `0x0117` | S_QUICK_MATCH_FAILED | Server → Client | No match found |
+### Phase 2: Lobby & Room Management (TCP)
 
----
-
-## 6. Phase 3: Game Launch (TCP)
-
-### 6.1. Game Launch Messages Reference
+Room listing, creation, joining, and management.
 
 | Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x0201` | C_READY | Client → Server | Player is ready |
-| `0x0202` | S_GAME_START | Server → Broadcast | Game is starting |
-| `0x0203` | C_READY_TO_PLAY | Client → Server | Loading complete |
-| `0x0204` | S_READY_RETURN | Server → Broadcast | Player ready notification |
-| `0x0205` | C_CANCEL_READY | Client → Server | Player cancels ready |
+|-----------|------|-----------|-------------|
+| `0x0101` | C_LIST_ROOMS | C → S | Request room list |
+| `0x0102` | S_ROOM_LIST | S → C | Available rooms |
+| `0x0103` | C_CREATE_ROOM | C → S | Create new room |
+| `0x0104` | S_ROOM_CREATED | S → C | Room creation result |
+| `0x0105` | C_JOIN_ROOM | C → S | Join existing room |
+| `0x0106` | S_JOIN_RESULT | S → C | Join result |
+| `0x0107` | C_LEAVE_ROOM | C → S | Leave current room |
+| `0x0108` | S_PLAYER_JOINED | S → C | Player joined notification |
+| `0x0109` | S_PLAYER_LEFT | S → C | Player left notification |
+| `0x010A` | S_HOST_CHANGED | S → C | Host promotion |
+| `0x010B` | C_KICK_PLAYER | C → S | Kick player (host only) |
+| `0x010C` | S_KICKED | S → C | You were kicked |
+| `0x0110` | C_QUICK_MATCH | C → S | Quick matchmaking |
+| `0x0111` | S_MATCH_FOUND | S → C | Match found |
 
----
+#### Room Structure
 
-## 7. Phase 4: Gameplay (UDP)
+```cpp
+struct RoomInfo {
+    uint32_t roomId;
+    char roomName[32];
+    uint8_t currentPlayers;
+    uint8_t maxPlayers;
+    uint8_t gameMode;        // 0 = R-Type, 1 = Smash
+    uint8_t isPrivate;
+    uint8_t hostId;
+};
+```
 
-### 7.1. Gameplay Messages Reference
+### Phase 3: Game Launch (TCP)
 
-| Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x1001` | C_INPUT | Client → Server | Player input (30/60 Hz) |
-| `0x1002` | S_SNAPSHOT | Server → Broadcast | Authoritative game state |
-| `0x1003` | S_POSITION_CORRECTION | Server → Client | Anti-cheat position fix |
-| `0x1004` | C_SHOOT | Client → Server | Fire weapon |
-| `0x1005` | S_ENTITY_SPAWN | Server → Broadcast | New entity created |
-| `0x1006` | S_ENTITY_DESTROY | Server → Broadcast | Entity removed |
-| `0x1007` | S_DAMAGE | Server → Broadcast | Damage dealt |
-| `0x1009` | S_WAVE_START | Server → Broadcast | New enemy wave |
-| `0x100A` | S_SCORE_UPDATE | Server → Broadcast | Score change |
-| `0x100B` | C_CHARGE_SHOT | Client → Server | Charge attack |
-| `0x100C` | S_CHARGE_READY | Server → Broadcast | Charge complete |
-| `0x100D` | C_RELEASE_SHOT | Client → Server | Release charged shot |
-| `0x100E` | S_POWERUP_PICKUP | Server → Broadcast | Power-up collected |
-| `0x1011` | S_COLLISION | Server → Broadcast | Collision notification |
-
----
-
-## 8. Phase 5: Communication (Mixed)
-
-### 8.1. Text Chat (TCP)
+Player readiness coordination before gameplay.
 
 | Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x3001` | C_CHAT_MSG | Client → Server | Send chat message |
-| `0x3002` | S_CHAT_MSG | Server → Broadcast | Relay chat message |
-| `0x3003` | C_TEAM_CHAT | Client → Server | Team-only message |
-| `0x3004` | S_TEAM_CHAT | Server → Team | Relay team message |
+|-----------|------|-----------|-------------|
+| `0x0201` | C_READY | C → S | Player ready |
+| `0x0202` | C_UNREADY | C → S | Player not ready |
+| `0x0203` | S_PLAYER_READY_STATE | S → C | Broadcast ready states |
+| `0x0204` | S_GAME_STARTING | S → C | Countdown started |
+| `0x0205` | S_GAME_START | S → C | Game begins |
 
-### 8.2. Voice Chat (UDP/TCP)
+### Phase 4: Gameplay (UDP)
 
-| Packet ID | Name | Direction | Protocol | Description |
-| --- | --- | --- | --- | --- |
-| `0x4001` | C_VOICE_PACKET | Client → Server | UDP | Audio data (Opus) |
-| `0x4002` | S_VOICE_RELAY | Server → Broadcast | UDP | Relay audio |
-| `0x4003` | C_VOICE_MUTE | Client → Server | TCP | Mute player |
-| `0x4005` | S_VOICE_ACTIVITY | Server → Broadcast | UDP | Speaking indicator |
-
----
-
-## 9. Phase 6: Critical Game Events (TCP)
-
-### 9.1. Critical Events Messages Reference
+Real-time game state synchronization.
 
 | Packet ID | Name | Direction | Description |
-| --- | --- | --- | --- |
-| `0x5001` | S_PLAYER_DEATH | Server → Broadcast | Player died |
-| `0x5002` | S_CHECKPOINT | Server → Broadcast | Checkpoint reached |
-| `0x5003` | S_BOSS_SPAWN | Server → Broadcast | Boss appeared |
-| `0x5004` | S_GAME_OVER | Server → Broadcast | Game ended |
-| `0x5006` | S_LEVEL_COMPLETE | Server → Broadcast | Level finished |
-| `0x5007` | S_BOSS_PHASE_CHANGE | Server → Broadcast | Boss phase change |
-| `0x5008` | S_BOSS_DEFEATED | Server → Broadcast | Boss killed |
-| `0x5009` | C_RESPAWN_REQUEST | Client → Server | Request respawn |
-| `0x500A` | S_RESPAWN | Server → Broadcast | Player respawned |
-| `0x5013` | S_PAUSE_GAME | Server → Broadcast | Game paused |
-| `0x5014` | C_RESUME_GAME | Client → Server | Request resume |
-| `0x5015` | S_RESUME_GAME | Server → Broadcast | Game resuming |
-| `0x5020` | S_SYNC_CHECK | Server → Broadcast | Sync verification |
-| `0x5021` | C_SYNC_RESPONSE | Client → Server | Sync response |
-| `0x5022` | S_FORCE_RESYNC | Server → Client | Force resync |
+|-----------|------|-----------|-------------|
+| `0x1001` | C_PLAYER_INPUT | C → S | Player input actions |
+| `0x1002` | S_GAME_STATE | S → C | Full game state snapshot |
+| `0x1003` | S_ENTITY_SPAWN | S → C | Entity created |
+| `0x1004` | S_ENTITY_DESTROY | S → C | Entity destroyed |
+| `0x1005` | S_ENTITY_UPDATE | S → C | Entity component update |
+| `0x1006` | S_PLAYER_POSITION | S → C | Player position correction |
+| `0x1007` | C_PLAYER_ACTION | C → S | Special action (shoot, etc.) |
+| `0x1008` | S_DAMAGE_EVENT | S → C | Damage applied |
+| `0x1009` | S_DEATH_EVENT | S → C | Entity died |
+| `0x100A` | S_RESPAWN | S → C | Player respawned |
+| `0x100B` | S_POWERUP_COLLECTED | S → C | Powerup collected |
+| `0x1010` | S_SCORE_UPDATE | S → C | Score changed |
+| `0x1011` | S_LEVEL_TRANSITION | S → C | Level change |
+
+#### Input Packet Structure
+
+```cpp
+// C_PLAYER_INPUT (0x1001)
+struct PlayerInputPacket {
+    uint32_t sequenceNumber;  // For reconciliation
+    uint32_t timestamp;       // Client timestamp
+    uint8_t inputFlags;       // Bitfield:
+    // bit 0: up
+    // bit 1: down
+    // bit 2: left
+    // bit 3: right
+    // bit 4: shoot
+    // bit 5: special
+};
+```
+
+#### Entity Update Structure
+
+```cpp
+// S_ENTITY_UPDATE (0x1005)
+struct EntityUpdatePacket {
+    uint32_t entityId;
+    uint8_t componentMask;    // Which components included
+    // Variable length component data follows
+};
+```
+
+### Phase 5: Communication (Mixed)
+
+Text chat and voice communication.
+
+| Packet ID | Name | Direction | Transport | Description |
+|-----------|------|-----------|-----------|-------------|
+| `0x2001` | C_CHAT_MESSAGE | C → S | TCP | Send chat message |
+| `0x2002` | S_CHAT_MESSAGE | S → C | TCP | Broadcast chat |
+| `0x2003` | C_VOICE_DATA | C → S | UDP | Voice audio chunk |
+| `0x2004` | S_VOICE_DATA | S → C | UDP | Relay voice audio |
+
+#### Voice Packet
+
+```cpp
+// Voice data uses Opus codec
+struct VoicePacket {
+    uint32_t playerId;
+    uint16_t sequenceNumber;
+    uint16_t dataLength;      // Max 4096 bytes
+    uint8_t opusData[dataLength];
+};
+```
+
+### Phase 6: Critical Events (TCP)
+
+Boss encounters, level completion, game over.
+
+| Packet ID | Name | Direction | Description |
+|-----------|------|-----------|-------------|
+| `0x3001` | S_BOSS_SPAWN | S → C | Boss appears |
+| `0x3002` | S_BOSS_DEFEATED | S → C | Boss killed |
+| `0x3003` | S_LEVEL_COMPLETE | S → C | Level finished |
+| `0x3004` | S_GAME_OVER | S → C | Game ended |
+| `0x3005` | S_VICTORY | S → C | Players won |
+| `0x3006` | S_LEADERBOARD | S → C | Final scores |
 
 ---
 
-## 10. Data Types Reference
+## Synchronization Strategy
 
-### 10.1. Primitive Types
+### Client-Side Prediction
 
-| Type | Size | Description |
-| --- | --- | --- |
-| `uint8` | 1 byte | Unsigned 8-bit integer |
-| `uint16` | 2 bytes | Unsigned 16-bit integer (Big Endian) |
-| `uint32` | 4 bytes | Unsigned 32-bit integer (Big Endian) |
-| `int32` | 4 bytes | Signed 32-bit integer (Big Endian) |
-| `float` | 4 bytes | IEEE 754 single precision |
-| `bool` | 1 byte | 0 = false, 1 = true |
-| `string` | variable | Length-prefixed UTF-8 string |
+```
+Client Input at T0
+      │
+      ▼
+┌─────────────────┐
+│ Predict locally │ ← Apply input immediately
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Send to server  │ ← Store in pending inputs
+└────────┬────────┘
+         │
+    (Network delay)
+         │
+         ▼
+┌─────────────────┐
+│ Server confirms │ ← At T0 + RTT
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│  Reconcile if   │ ← Compare prediction vs reality
+│   different     │
+└─────────────────┘
+```
 
-### 10.2. Composite Types
+### Server Reconciliation
 
-| Type | Fields | Size |
-| --- | --- | --- |
-| **vector2** | x (float), y (float) | 8 bytes |
-| **player_info** | player_id, player_name, level, is_ready | variable |
-| **entity_state** | entity_id, type, position, hp | 15 bytes |
-| **room_info** | room_id, room_name, player_count, max_players | variable |
+```cpp
+// Server sends authoritative state
+struct ReconciliationPacket {
+    uint32_t lastProcessedInput;  // Client knows which inputs confirmed
+    float serverX, serverY;        // Authoritative position
+};
+
+// Client reconciliation logic
+void reconcile(ReconciliationPacket packet) {
+    // Remove confirmed inputs
+    while (!pendingInputs.empty() &&
+           pendingInputs.front().seq <= packet.lastProcessedInput) {
+        pendingInputs.pop();
+    }
+
+    // Reset to server state
+    position = {packet.serverX, packet.serverY};
+
+    // Re-apply unconfirmed inputs
+    for (auto& input : pendingInputs) {
+        applyInput(input);
+    }
+}
+```
 
 ---
 
-## 11. Error Codes
+## Technical Parameters
 
-### 11.1. Connection Errors
+| Parameter | Value |
+|-----------|-------|
+| Input send rate | 30-60 Hz |
+| Server snapshot rate | 20-30 Hz |
+| Maximum packet size | 1400 bytes |
+| Session timeout | 10 seconds |
+| Heartbeat interval | 5 seconds |
+| Voice chunk max | 4 KB |
+| Reconnection window | 30 seconds |
+
+---
+
+## Security Framework
+
+### Server-Authoritative Model
+
+> The server is the **single source of truth**. Clients only send inputs; the server decides outcomes.
+
+### Security Measures
+
+| Measure | Description |
+|---------|-------------|
+| Input validation | All client inputs checked for validity |
+| Position correction | Server corrects impossible movements |
+| Rate limiting | Max packets per second per client |
+| Session tokens | Time-limited authentication tokens |
+| Anti-speed hack | Server enforces movement speed limits |
+
+### Rate Limits
+
+```cpp
+const int MAX_INPUTS_PER_SECOND = 60;
+const int MAX_CHAT_PER_MINUTE = 30;
+const int MAX_VOICE_PACKETS_PER_SECOND = 50;
+```
+
+---
+
+## Error Codes
 
 | Code | Name | Description |
-| --- | --- | --- |
-| `0x00` | USERNAME_TAKEN | Username already exists |
-| `0x01` | INVALID_EMAIL | Email format invalid |
-| `0x02` | WEAK_PASSWORD | Password does not meet requirements |
-| `0x03` | AUTH_FAILED | Invalid credentials |
-| `0x04` | SESSION_EXPIRED | Session token expired |
-
-### 11.2. Room Errors
-
-| Code | Name | Description |
-| --- | --- | --- |
-| `0x10` | ROOM_FULL | Room at maximum capacity |
-| `0x11` | ROOM_NOT_FOUND | Room ID does not exist |
-| `0x12` | GAME_IN_PROGRESS | Cannot join active game |
-| `0x13` | NOT_HOST | Action requires host privileges |
-
-### 11.3. Gameplay Errors
-
-| Code | Name | Description |
-| --- | --- | --- |
-| `0x20` | INVALID_INPUT | Input validation failed |
-| `0x21` | DESYNC_DETECTED | Client/server state mismatch |
-| `0x22` | RATE_LIMITED | Too many requests |
+|------|------|-------------|
+| `0x00` | SUCCESS | Operation successful |
+| `0x01` | INVALID_CREDENTIALS | Wrong username/password |
+| `0x02` | ALREADY_LOGGED_IN | Account in use |
+| `0x03` | ROOM_FULL | Cannot join room |
+| `0x04` | ROOM_NOT_FOUND | Room doesn't exist |
+| `0x05` | NOT_HOST | Action requires host |
+| `0x06` | INVALID_STATE | Action not allowed now |
+| `0x07` | RATE_LIMITED | Too many requests |
+| `0x08` | SESSION_EXPIRED | Need to re-login |
 
 ---
 
-## 12. Security Considerations
+## Implementation Files
 
-| Security Measure | Implementation |
-| --- | --- |
-| **Server Authority** | All game state decisions made server-side |
-| **Input Validation** | Server validates all client inputs |
-| **Rate Limiting** | Maximum packets per second per client |
-| **Position Correction** | Server corrects impossible positions |
-| **Hash Verification** | Periodic state hash comparison |
-| **Session Tokens** | Time-limited session authentication |
-
----
-
-## 13. Performance Guidelines
-
-| Parameter | Recommended Value | Description |
-| --- | --- | --- |
-| **Input Send Rate** | 30-60 Hz | Client input frequency |
-| **Snapshot Rate** | 20-30 Hz | Server state broadcast |
-| **Max Packet Size** | 1400 bytes | Stay under MTU |
-| **Timeout Duration** | 10 seconds | Disconnect threshold |
-| **Voice Chunk Size** | Max 4KB | Opus audio data |
+| File | Purpose |
+|------|---------|
+| `src/Network/Network.hpp` | Protocol definitions, GameEvents enum |
+| `src/Network/message.hpp` | Packet header/body structures |
+| `src/Network/NetworkInterface/Connection.hpp` | Connection handling |
+| `src/Network/NetworkInterface/ServerInterface.hpp` | Server networking |
+| `src/Network/NetworkInterface/ClientInterface.hpp` | Client networking |
+| `src/Network/Server/Server.cpp` | Server implementation |
+| `src/Network/Client/Client.cpp` | Client implementation |
+| `src/Engine/Core/NetworkEngine/` | Game-network integration |
 
 ---
 
-## Related Documentation
+## Packet ID Reference
 
-| Document | Description |
-| --- | --- |
-| [Home](Home) | Project overview and architecture |
-| [Technical-ECS](Technical-ECS) | ECS engine specification |
-| [How-to-contribute](How-to-contribute) | Contribution guidelines |
-| [CI-Documentation](CI-Documentation) | CI/CD pipeline |
+### Quick Reference Table
+
+| Range | Category | Transport |
+|-------|----------|-----------|
+| `0x0001-0x00FF` | Connection/Auth | TCP |
+| `0x0100-0x01FF` | Lobby/Room | TCP |
+| `0x0200-0x02FF` | Game Launch | TCP |
+| `0x1000-0x1FFF` | Gameplay | UDP |
+| `0x2000-0x2FFF` | Communication | Mixed |
+| `0x3000-0x3FFF` | Critical Events | TCP |
+
+### Naming Conventions
+
+| Prefix | Meaning |
+|--------|---------|
+| `C_` | Client → Server |
+| `S_` | Server → Client |
