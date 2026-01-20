@@ -239,7 +239,7 @@ Bien que le modèle ECS soit supérieur à l'approche OOP pour nos besoins, la s
 
 Nous avons opté pour le **Sparse Set** (utilisé par des bibliothèques de référence comme *EnTT*) pour les raisons techniques suivantes :
 
-1. **Composition Dynamique ($O(1)$)** : Contrairement aux systèmes basés sur les archétypes (comme Bevy ou Unity DOTS) qui nécessitent de déplacer les données entre des blocs de mémoire (*chunks*) lors de l'ajout ou de la suppression d'un composant, les Sparse Sets permettent des changements structurels en temps constant $O(1)$. C'est crucial pour R-Type, où les bonus, les armes secondaires et les effets d'état sont fréquemment attachés et détachés des entités en plein combat.
+1. **Composition Dynamique ( $O(1)$ )** : Contrairement aux systèmes basés sur les archétypes (comme Bevy ou Unity DOTS) qui nécessitent de déplacer les données entre des blocs de mémoire (*chunks*) lors de l'ajout ou de la suppression d'un composant, les Sparse Sets permettent des changements structurels en temps constant $O(1)$. C'est crucial pour R-Type, où les bonus, les armes secondaires et les effets d'état sont fréquemment attachés et détachés des entités en plein combat.
 
 2. **Compacité Mémoire et Cache L1/L2** : La **Dense List** (liste dense) conserve tous les composants actifs de même type dans un bloc de mémoire contigu. Cela garantit que le CPU peut pré-charger les données efficacement, minimisant les *cache misses* lors de l'itération des systèmes de mouvement ou de collision.
 
