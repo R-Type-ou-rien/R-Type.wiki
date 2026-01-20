@@ -223,46 +223,29 @@ ENet provides reliable UDP out of the box, but:
 
 ---
 
-### 4.1. Étude Approfondie : Implémentations ECS et Choix du Sparse Set
+### 4.2. In-Depth Study: ECS Implementations and the Sparse Set Choice
 
-Bien que le modèle ECS soit supérieur à l'approche OOP pour nos besoins, la structure de données interne utilisée pour stocker les composants influence considérablement les performances. Nous avons évalué les trois principales approches de l'industrie pour notre projet R-Type.
+While the ECS model is superior to the OOP approach for our needs, the internal data structure used to store components significantly influences performance. We evaluated the three main industry approaches for our R-Type project.
 
-#### Candidats Évalués
+#### Candidates Evaluated
 
-| Architecture | Stratégie | Idéal pour |
+| Architecture | Strategy | Ideal For |
 | :--- | :--- | :--- |
-| **Bitmasks / Tables** | Mapping direct avec des "trous" (null) | Logique simple, peu d'entités |
-| **Archétypes** | Groupement des entités par sets de composants | Traitement de masse (ex: Physique) |
-| **Sparse Sets** | Mapping indirect (ID Entité → Index Dense) | Gameplay dynamique, buffs/debuffs fréquents |
+| **Bitmasks / Tables** | Direct mapping with "holes" (null) | Simple logic, few entities |
+| **Archetypes** | Grouping entities by component sets | Mass processing (e.g., Physics) |
+| **Sparse Sets** | Indirect mapping (Entity ID → Dense Index) | Dynamic gameplay, frequent buffs/debuffs |
 
-#### Décision : **Sparse Set (Reverse Dense Mapping)**
+#### Decision: **Sparse Set (Reverse Dense Mapping)**
 
-Nous avons opté pour le **Sparse Set** (utilisé par des bibliothèques de référence comme *EnTT*) pour les raisons techniques suivantes :
+We opted for the **Sparse Set** (used by reference libraries such as *EnTT*) for the following technical reasons:
 
-1. **Composition Dynamique ( $O(1)$ )** : Contrairement aux systèmes basés sur les archétypes (comme Bevy ou Unity DOTS) qui nécessitent de déplacer les données entre des blocs de mémoire (*chunks*) lors de l'ajout ou de la suppression d'un composant, les Sparse Sets permettent des changements structurels en temps constant $O(1)$. C'est crucial pour R-Type, où les bonus, les armes secondaires et les effets d'état sont fréquemment attachés et détachés des entités en plein combat.
+1. **Dynamic Composition ( $O(1)$ )**: Unlike archetype-based systems (such as Bevy or Unity DOTS) which require moving data between memory blocks (*chunks*) when adding or removing a component, Sparse Sets allow for structural changes in constant time $O(1)$. This is crucial for R-Type, where power-ups, secondary weapons, and status effects are frequently attached and detached from entities in the heat of battle.
 
-2. **Compacité Mémoire et Cache L1/L2** : La **Dense List** (liste dense) conserve tous les composants actifs de même type dans un bloc de mémoire contigu. Cela garantit que le CPU peut pré-charger les données efficacement, minimisant les *cache misses* lors de l'itération des systèmes de mouvement ou de collision.
+2. **Memory Compactness and L1/L2 Cache**: The **Dense List** keeps all active components of the same type in a contiguous memory block. This ensures the CPU can pre-fetch data efficiently, minimizing *cache misses* during system iterations like movement or collision detection.
 
-3. **Le Pattern "Swap & Pop"** : En utilisant un "Reverse Mapping" (le tableau dense contient l'ID de l'entité), nous pouvons supprimer un composant en $O(1)$. L'astuce consiste à échanger l'élément à supprimer avec le dernier élément de la liste, puis à mettre à jour l'index dans le tableau Sparse. Cela permet de garder la liste de composants toujours parfaitement compacte sans jamais devoir décaler tous les éléments.
+[Image of Sparse Set data structure diagram showing Sparse Array and Dense Array mapping]
 
-
-
-#### Benchmark de Performance (Simulation 100 000 Entités)
-
-Ce benchmark compare notre implémentation de **Sparse Set** au modèle par **Archétype** et à une approche par **Tableau Naïf** (proche de l'OOP classique) pour un système traitant 5 000 composants actifs (densité de 5%).
-
-| Métrique | Tableau Naïf | Archétype | **Sparse Set (Notre Choix)** |
-| :--- | :--- | :--- | :--- |
-| **Temps d'itération** | ~12.0 ms | **~0.8 ms** | **~1.0 ms** |
-| **Ajout/Suppression de composant** | < 0.1 ms | ~5.0 ms | **~0.2 ms** |
-| **Surcharge Mémoire (Overhead)** | ~40.0 MB | **~0.5 MB** | ~1.2 MB |
-
-**Analyse des résultats :**
-* **Vitesse d'exécution :** Le Sparse Set offre une vitesse de traitement quasi identique à l'Archétype ($~1.0$ ms vs $~0.8$ ms), ce qui est largement suffisant pour maintenir un framerate de 60 FPS ou plus.
-* **Réactivité du Gameplay :** Le Sparse Set est **25 fois plus performant** que les archétypes lors des modifications de structure. Dans un *shoot'em up* où des dizaines de projectiles et de bonus apparaissent chaque seconde, cette stabilité évite les micro-saccades (*stuttering*).
-* **Efficacité Mémoire :** Bien que le tableau Sparse nécessite une allocation pour chaque ID d'entité possible (~1.2 MB pour 100k entités), l'impact est négligeable sur les configurations modernes par rapport aux bénéfices de vitesse.
-
----
+3. **The "Swap & Pop" Pattern**: By using "Reverse Mapping" (the dense array contains the Entity ID), we can remove a component in $O(1)$. The trick is to swap the element to be deleted with the last element in the list, then update the index in the Sparse array. This keeps the component list perfectly compact without ever having
 
 ## 5. Data Structures
 
